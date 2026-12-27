@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Draws a photo through a camera's look. A layer-for-layer port of the design's Photo component:
-/// the plain image, the filtered image at the effect strength, the tint/flash/fade/bleed/scanline/
-/// vignette/warmth/grain layers, stamps, then Light and Contrast over the lot.
+/// Draws a photo through a camera's look: the plain image, over it at the effect strength the picture
+/// as the film develops it (softened by the lens, glowing round its brightest places, then put through
+/// the film's colour balance and curve), then the tint/flash/fade/bleed/scanline/vignette/warmth/grain
+/// layers, stamps, and Light and Contrast over the lot.
 struct PhotoLookView: View {
     var image: PhotoImage
     var camera: CameraStyle
@@ -54,9 +55,7 @@ struct PhotoLookView: View {
                 source(size)
             }
             if model.lookOpacity > 0 {
-                source(size)
-                    .blur(radius: model.blurRadius, opaque: true)
-                    .colorEffect(LookShaders.filterChain(model.filters))
+                developed(model, size: size)
                     .opacity(model.lookOpacity)
             }
         }
@@ -64,6 +63,26 @@ struct PhotoLookView: View {
         .clipped()
         .compositingGroup()
         .colorEffect(LookShaders.overlays(model))
+    }
+
+    /// The picture as the film takes it and develops it. The glow is a second copy of the picture with
+    /// only its brightest places left, blurred and screened over the first, so it is in the light the
+    /// film's curve is given, as halation is. `LookRenderer` builds the same thing for files.
+    private func developed(_ model: LookRenderModel, size: CGSize) -> some View {
+        ZStack {
+            source(size)
+                .blur(radius: model.blurRadius, opaque: true)
+            if model.glow.amount > 0 {
+                source(size)
+                    .colorEffect(LookShaders.glowSource(model))
+                    .blur(radius: model.glow.radius * size.width, opaque: true)
+                    .blendMode(.screen)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        .compositingGroup()
+        .colorEffect(LookShaders.develop(model))
     }
 
     private func photo(_ model: LookRenderModel, size: CGSize) -> some View {

@@ -186,9 +186,9 @@ final class MockPhotoExporter: PhotoExporting {
     }
 }
 
-/// An importer that hands back the stock photos, whatever was chosen.
+/// An importer that hands back the sample pictures, whatever was chosen.
 final class MockPhotoImporter: PhotoImporting {
-    private static let pictures = [1015, 1069, 1039, 237]
+    private static let pictures: [SamplePicture] = [.lake, .tram, .funfair, .cake]
     private let clock: any DateProviding
     private var count = 0
 

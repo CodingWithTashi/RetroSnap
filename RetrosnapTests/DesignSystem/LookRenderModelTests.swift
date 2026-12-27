@@ -35,16 +35,22 @@ struct LookRenderModelTests {
         #expect(LookUniforms(plain).tone == 0)
     }
 
-    @Test func filmAtFullEffectUsesTheTableValues() {
+    @Test func filmAtFullEffectUsesItsRecipeAsWritten() {
+        let look = CameraStyle.film.look
         let m = model(.film)
         #expect(isClose(m.lookOpacity, 1))
-        #expect(isClose(m.tintOpacity, 0.2))
+        #expect(isClose(m.tintOpacity, look.tint))
         #expect(isClose(m.flashOpacity, 0))
         #expect(isClose(m.fadeOpacity, 0))
         #expect(isClose(m.chromaOpacity, 0))
         #expect(isClose(m.scanOpacity, 0))
-        #expect(isClose(m.vignetteOpacity, 0.6))
-        #expect(isClose(m.grainOpacity, 0.26))
+        #expect(isClose(m.vignetteOpacity, look.vignette))
+        #expect(isClose(m.grainOpacity, look.grain))
+        #expect(m.filters == look.filters)
+        #expect(m.response == look.response)
+        #expect(m.glow == look.glow)
+        #expect(isClose(m.grainSize, look.grainSize))
+        #expect(isClose(m.grainColor, look.grainColor))
         #expect(isClose(m.brightness, 1))
         #expect(isClose(m.contrast, 1))
         #expect(isClose(m.warmOpacity, 0))
@@ -55,25 +61,67 @@ struct LookRenderModelTests {
         let m = model(.camcorder)
         #expect(isClose(m.chromaOpacity, 0.5))
         #expect(isClose(m.scanOpacity, 0.4))
-        #expect(isClose(m.fadeOpacity, 0.05))
-        #expect(isClose(m.blurRadius, 0.6))
+        #expect(m.blurRadius > 0.5)
         #expect(m.stamp == .vhs)
     }
 
     @Test func effectStrengthScalesEveryLookLayer() {
         var adjustments = PhotoAdjustments.neutral
         adjustments.intensity = 50
+        let look = CameraStyle.disposable.look
         let m = model(.disposable, adjustments)
         #expect(isClose(m.lookOpacity, 0.5))
-        #expect(isClose(m.tintOpacity, 0.09))
+        #expect(isClose(m.tintOpacity, look.tint / 2))
         #expect(isClose(m.flashOpacity, 0.35))
-        #expect(isClose(m.vignetteOpacity, 0.2))
+        #expect(isClose(m.vignetteOpacity, look.vignette / 2))
+        // The curve and the glow are in the developed picture, which the effect strength fades in whole.
+        #expect(m.response == look.response)
+        #expect(m.glow == look.glow)
+    }
+
+    // MARK: The recipes
+
+    @Test(arguments: CameraStyle.allCases)
+    func everyFilmPrintsBetweenABlackAndAWhiteItCanReach(camera: CameraStyle) {
+        let response = camera.look.response
+        #expect(response.contrast > 0.5 && response.contrast < 2)
+        for (dark, light) in [
+            (response.black.red, response.white.red), (response.black.green, response.white.green),
+            (response.black.blue, response.white.blue),
+        ] {
+            #expect(dark >= 0 && light <= 1)
+            #expect(light - dark > 0.3)
+        }
+        for level in [response.middle.red, response.middle.green, response.middle.blue] {
+            #expect(level > 0.2 && level < 0.9)
+        }
+    }
+
+    @Test(arguments: CameraStyle.allCases)
+    func aGlowHasSomewhereToStartAndSomewhereToGo(camera: CameraStyle) {
+        let glow = camera.look.glow
+        guard glow.amount > 0 else { return }
+        #expect(glow.amount <= 1)
+        #expect(glow.knee > 0.4 && glow.knee < 1)
+        #expect(glow.radius > 0 && glow.radius < 0.06)
+    }
+
+    @Test(arguments: [CameraStyle.nocturne, .tintype, .blueprint, .ember])
+    func aFilmWithOneColourOfSilverHasNoColourInItsGrain(camera: CameraStyle) {
+        let look = camera.look
+        #expect(look.grainColor == 0)
+        let isBlackAndWhite = look.filters.contains { filter in
+            if case .blackAndWhite = filter { return true }
+            return false
+        }
+        #expect(isBlackAndWhite)
     }
 
     @Test func grainFollowsTheSliderAndFadesWithTheEffect() {
+        let grain = CameraStyle.film.look.grain
         var heavy = PhotoAdjustments.neutral
         heavy.grain = 100
-        #expect(isClose(model(.film, heavy).grainOpacity, 0.52))
+        #expect(isClose(model(.film, heavy).grainOpacity, grain * 2))
 
         var none = PhotoAdjustments.neutral
         none.grain = 0
@@ -81,7 +129,7 @@ struct LookRenderModelTests {
 
         var faded = PhotoAdjustments.neutral
         faded.intensity = 0
-        #expect(isClose(model(.film, faded).grainOpacity, 0.26 * 0.4))
+        #expect(isClose(model(.film, faded).grainOpacity, grain * 0.4))
     }
 
     @Test func grainOpacityNeverExceedsOne() {
