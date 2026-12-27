@@ -3,6 +3,8 @@ import Observation
 
 /// The darkroom: every photo waits here as a blank sheet until it is developed by hand.
 /// How long the sheet is held under decides how the print looks, and now and then light gets in.
+/// There is craft beyond timing: rubbing the paper darkens it there, putting a print back under after
+/// it has seen the light turns its tones over, and a finished print can be dipped in a toning bath.
 @Observable
 final class DarkroomViewModel {
     enum Phase: Hashable, Sendable {
@@ -21,6 +23,10 @@ final class DarkroomViewModel {
         var level: Double?
         var isLifted = false
         var leak = 0
+        var tone = PrintTone.none
+        /// How far the tones have turned over, from 0 to 1.
+        var solarise = 0.0
+        var burns: [Burn] = []
     }
 
     private(set) var phase: Phase
@@ -29,6 +35,16 @@ final class DarkroomViewModel {
     /// The leak that got into this sheet, 0 for none, and whether it stays in the print.
     private(set) var leak = 0
     private(set) var keepsLeak = true
+    /// The places on this sheet that were rubbed darker.
+    private(set) var burns: [Burn] = []
+    /// How far along the sheet was when the light fell on it, once it has gone back under after that.
+    private(set) var flashedAt: Double?
+    /// The bath the lifted print has been dipped in.
+    private(set) var tone = PrintTone.none
+    /// The system's photo picker is up.
+    var isChoosingPhotos = false
+    /// Pictures chosen there are being filed as sheets.
+    private(set) var isBringingIn = false
 
     @ObservationIgnored private let photos: any PhotoStoring
     @ObservationIgnored private let settings: any SettingsStoring
@@ -39,9 +55,16 @@ final class DarkroomViewModel {
     @ObservationIgnored private let scheduler: any Scheduling
     @ObservationIgnored private let dayLabeler: DayLabeler
     @ObservationIgnored private let reminder: DarkroomReminder
+    @ObservationIgnored private let importer: any PhotoImporting
+    @ObservationIgnored private let clock: any DateProviding
     /// Draws whether light gets into a sheet: 0, or one of `PhotoAdjustments.leaks`.
     @ObservationIgnored private let drawLeak: @MainActor () -> Int
     @ObservationIgnored private var ticker: (any ScheduledWork)?
+    /// Where the finger holding the sheet under last was, and how far it has moved since it came down.
+    @ObservationIgnored private var lastRub: (x: Double, y: Double)?
+    @ObservationIgnored private var travel = 0.0
+    /// An earlier try at this sheet was given up.
+    @ObservationIgnored private var startedOver = false
 
     init(
         photoID: Photo.ID?,
@@ -54,6 +77,8 @@ final class DarkroomViewModel {
         scheduler: any Scheduling,
         dayLabeler: DayLabeler,
         reminder: DarkroomReminder,
+        importer: any PhotoImporting,
+        clock: any DateProviding,
         drawLeak: @escaping @MainActor () -> Int,
         preset: Preset = Preset()
     ) {
@@ -66,6 +91,8 @@ final class DarkroomViewModel {
         self.scheduler = scheduler
         self.dayLabeler = dayLabeler
         self.reminder = reminder
+        self.importer = importer
+        self.clock = clock
         self.drawLeak = drawLeak
 
         let sheets = photos.waitingSheets
@@ -79,6 +106,11 @@ final class DarkroomViewModel {
         if first != nil, let posed = preset.level {
             level = posed
             leak = preset.leak
+            tone = preset.tone
+            burns = preset.burns
+            if preset.solarise > 0 {
+                flashedAt = max(0, posed - preset.solarise * PrintDevelopment.turnover)
+            }
             phase = preset.isLifted ? .lifted : .developing
         }
     }
@@ -97,9 +129,17 @@ final class DarkroomViewModel {
         photo.map { dayLabeler.stamp(for: $0.capturedAt) }
     }
 
-    /// The picture as it is on the paper now. A leak only shows once the light is on.
+    /// The picture as it is on the paper now. A leak and a bath's colour only show once the light is on.
     var adjustments: PhotoAdjustments {
-        PrintDevelopment.adjustments(at: level, leak: phase == .lifted && keepsLeak ? leak : 0)
+        var print = PrintDevelopment.adjustments(at: level, leak: phase == .lifted && keepsLeak ? leak : 0)
+        print.burns = burns
+        print.solarise = Int((PrintDevelopment.solarisation(flashedAt: flashedAt, level: level) * 100).rounded())
+        print.tone = phase == .lifted ? tone : .none
+        return print
+    }
+
+    var isSolarised: Bool {
+        flashedAt != nil
     }
 
     var emergence: Double {
@@ -112,18 +152,30 @@ final class DarkroomViewModel {
 
     var title: String {
         switch phase {
-        case .blank: "Hold the paper under"
-        case .developing: level < PrintDevelopment.trueRange.lowerBound ? "Coming up…" : "Lift it when you like it"
-        case .lifted: hasLeak && keepsLeak ? "\(PrintDevelopment.name(at: level)), with a light leak" : PrintDevelopment.name(at: level)
-        case .done: "Everything is developed"
+        case .blank:
+            return "Hold the paper under"
+        case .developing:
+            if isSolarised { return "Turning over…" }
+            return level < PrintDevelopment.trueRange.lowerBound ? "Coming up…" : "Lift it when you like it"
+        case .lifted:
+            let name = isSolarised ? "Solarised print" : PrintDevelopment.name(at: level)
+            return hasLeak && keepsLeak ? "\(name), with a light leak" : name
+        case .done:
+            return "Everything is developed"
         }
     }
 
     var message: String {
         switch phase {
-        case .blank, .developing: "Lift early for a pale print, late for a dark one."
-        case .lifted: hasLeak ? "Light got into this one. It happens to about one sheet in five." : "No two prints come out the same."
-        case .done: progressText
+        case .blank:
+            return "Lift early for a pale print, late for a dark one."
+        case .developing:
+            if isSolarised { return "The light got to it. Lift it again when you like it." }
+            return level < 0.3 ? "Lift early for a pale print, late for a dark one." : "Rub the paper where you want it darker."
+        case .lifted:
+            return hasLeak ? "Light got into this one. It happens to about one sheet in five." : "No two prints come out the same."
+        case .done:
+            return progressText
         }
     }
 
@@ -133,6 +185,55 @@ final class DarkroomViewModel {
 
     var countText: String {
         sheets.count == 1 ? "1 sheet waiting" : "\(sheets.count) sheets waiting"
+    }
+
+    // MARK: Toning baths
+
+    var baths: [PrintTone] {
+        PrintTone.allCases
+    }
+
+    func isOnShelf(_ bath: PrintTone) -> Bool {
+        bath.notesNeeded <= settings.discoveries.count
+    }
+
+    func bathLabel(_ bath: PrintTone) -> String {
+        guard isOnShelf(bath) else { return "\(bath.name) bath, locked. \(notesLeftText(for: bath))" }
+        return bath == .none ? "No bath" : "\(bath.name) bath"
+    }
+
+    private func notesLeftText(for bath: PrintTone) -> String {
+        let left = bath.notesNeeded - settings.discoveries.count
+        return left == 1 ? "1 more note" : "\(left) more notes"
+    }
+
+    func bathTapped(_ bath: PrintTone) {
+        guard phase == .lifted else { return }
+        guard isOnShelf(bath) else {
+            toasts.show("\(notesLeftText(for: bath)) for the \(bath.name.lowercased()) bath", actionTitle: "Notebook") { [router] in
+                router.push(.notebook)
+            }
+            return
+        }
+        guard bath != tone else { return }
+        feedback.haptic(.tick)
+        tone = bath
+    }
+
+    // MARK: The notebook
+
+    /// Something has been written in the notebook since it was last open.
+    var hasNewNotes: Bool {
+        settings.discoveries.count > settings.notesSeen
+    }
+
+    var notebookLabel: String {
+        hasNewNotes ? "Notebook, new notes" : "Notebook"
+    }
+
+    func notebookTapped() {
+        guard phase != .developing else { return }
+        router.push(.notebook)
     }
 
     // MARK: Films to earn
@@ -164,8 +265,21 @@ final class DarkroomViewModel {
     }
 
     private func lower() {
-        guard phase == .blank else { return }
+        switch phase {
+        case .blank:
+            break
+        case .lifted:
+            // Back under after it has seen the light: from here on its tones turn over.
+            guard level < PrintDevelopment.latestFlash else { return }
+            if flashedAt == nil {
+                flashedAt = level
+            }
+        case .developing, .done:
+            return
+        }
         phase = .developing
+        lastRub = nil
+        travel = 0
         feedback.prepare(click: false)
         feedback.haptic(.soft)
         ticker = scheduler.every(PrintDevelopment.tick) { [weak self] in
@@ -188,13 +302,40 @@ final class DarkroomViewModel {
     private func lift() {
         guard phase == .developing else { return }
         stopTicking()
+        lastRub = nil
         guard level >= PrintDevelopment.faintest else {
             level = 0
+            burns = []
             phase = .blank
             return
         }
+        // Put back for no more than a touch, the light has changed nothing.
+        if let flashedAt, level - flashedAt < PrintDevelopment.flashSlack {
+            self.flashedAt = nil
+        }
         feedback.haptic(.soft)
         phase = .lifted
+    }
+
+    /// The finger holding the sheet under is here now, in the photo's own 0...1 coordinates.
+    /// Moving it over the paper works the developer in, and the picture comes up darker there.
+    func rubbed(x: Double, y: Double) {
+        guard phase == .developing else { return }
+        defer { lastRub = (x, y) }
+        guard let last = lastRub else { return }
+        let distance = ((x - last.x) * (x - last.x) + (y - last.y) * (y - last.y)).squareRoot()
+        travel += distance
+        // A finger that only holds the paper still shifts a little; that is not rubbing.
+        guard travel > PrintDevelopment.slack else { return }
+        // The whole stroke is worked in, not only where it ended.
+        let steps = max(1, Int((distance / Burn.reach).rounded(.up)))
+        for step in 0..<steps {
+            let along = (Double(step) + 0.5) / Double(steps)
+            burns.rub(
+                x: last.x + (x - last.x) * along, y: last.y + (y - last.y) * along,
+                by: distance * Burn.rate / Double(steps)
+            )
+        }
     }
 
     /// Develops the sheet to a true print without holding it, for VoiceOver.
@@ -209,6 +350,10 @@ final class DarkroomViewModel {
         guard phase == .lifted else { return }
         level = 0
         keepsLeak = true
+        burns = []
+        flashedAt = nil
+        tone = .none
+        startedOver = true
         phase = .blank
     }
 
@@ -224,8 +369,8 @@ final class DarkroomViewModel {
         guard phase == .lifted, let id = currentID else { return }
         feedback.haptic(.firm)
         let made = settings.printsMade
-        finish(id, with: adjustments)
-        announce(since: made)
+        let noted = finish(id, with: adjustments, level: level)
+        announce(since: made, noted: noted)
         next()
     }
 
@@ -233,24 +378,92 @@ final class DarkroomViewModel {
     func developAllTapped() {
         guard phase == .blank || phase == .lifted else { return }
         let made = settings.printsMade
+        var noted: [Discovery] = []
         for sheet in sheets {
-            finish(sheet.id, with: PrintDevelopment.adjustments(at: PrintDevelopment.ideal))
+            noted += finish(sheet.id, with: PrintDevelopment.adjustments(at: PrintDevelopment.ideal), level: nil)
         }
-        announce(since: made)
+        announce(since: made, noted: noted)
         next()
     }
 
-    private func finish(_ id: Photo.ID, with adjustments: PhotoAdjustments) {
+    /// Files the print and saves it, and returns what it adds to the notebook, in the notebook's order.
+    /// - Parameter level: How far it had developed when it was lifted, or nil when no hand held it under.
+    private func finish(_ id: Photo.ID, with adjustments: PhotoAdjustments, level: Double?) -> [Discovery] {
         photos.develop(id: id, adjustments: adjustments)
         settings.printsMade += 1
-        if let print = photos.photo(id: id) {
-            saver.save(print)
+        guard let print = photos.photo(id: id) else { return [] }
+        saver.save(print)
+
+        let hanging = photos.prints.filter { !$0.isVideo && !$0.isCollage }
+        let made = Discovery.made(by: PrintFacts(
+            level: level, adjustments: adjustments, startedOver: startedOver && level != nil,
+            isBroughtIn: print.isBroughtIn, hour: clock.calendar.component(.hour, from: clock.now),
+            printsMade: settings.printsMade, films: Set(hanging.map(\.camera)), tones: Set(hanging.map(\.adjustments.tone))
+        ))
+        let new = Discovery.allCases.filter { made.contains($0) && !settings.discoveries.contains($0) }
+        settings.discoveries.formUnion(new)
+        return new
+    }
+
+    /// One thing is said about what was just made: a film earned, then a bath, then a note, then where it went.
+    private func announce(since made: Int, noted: [Discovery]) {
+        if let film = CameraStyle.unlocked(byPrints: settings.printsMade).last(where: { $0.printsNeeded > made }) {
+            toasts.show("New film: \(film.name)")
+            return
+        }
+        guard let first = noted.first else {
+            toasts.show(saver.savedText)
+            return
+        }
+        let notes = settings.discoveries.count
+        let bath = PrintTone.unlocked(byNotes: notes).last { $0.notesNeeded > notes - noted.count }
+        var text = noted.count == 1 ? "Noted: \(first.title)" : "\(noted.count) new notes"
+        if let bath {
+            text = "New bath: \(bath.name)"
+        }
+        toasts.show(text, actionTitle: "Notebook") { [router] in
+            router.push(.notebook)
         }
     }
 
-    private func announce(since made: Int) {
-        let earned = CameraStyle.unlocked(byPrints: settings.printsMade).last { $0.printsNeeded > made }
-        toasts.show(earned.map { "New film: \($0.name)" } ?? saver.savedText)
+    // MARK: Bringing photos in
+
+    var bringInTitle: String {
+        isBringingIn ? "Bringing them in…" : "Bring in photos"
+    }
+
+    func bringInTapped() {
+        guard phase != .developing, !isBringingIn else { return }
+        isChoosingPhotos = true
+    }
+
+    /// Pictures were chosen from the Photos library. Each becomes a sheet on the film in the camera.
+    /// - Parameter asked: How many were chosen; some may not have been readable.
+    func chose(_ pictures: [Data], of asked: Int) {
+        guard !isBringingIn else { return }
+        guard !pictures.isEmpty else {
+            broughtIn([], of: asked)
+            return
+        }
+        isBringingIn = true
+        importer.makeSheets(from: pictures, film: settings.lastCamera) { [weak self] sheets in
+            self?.broughtIn(sheets, of: asked)
+        }
+    }
+
+    private func broughtIn(_ new: [Photo], of asked: Int) {
+        isBringingIn = false
+        for sheet in new {
+            photos.add(sheet)
+        }
+        guard let first = new.first else {
+            toasts.show(asked == 1 ? "Couldn’t bring that photo in" : "Couldn’t bring those photos in")
+            return
+        }
+        if phase == .done {
+            place(first.id)
+        }
+        toasts.show(new.count == 1 ? "1 sheet added" : "\(new.count) sheets added")
     }
 
     func discardTapped() {
@@ -282,6 +495,10 @@ final class DarkroomViewModel {
         currentID = id
         level = 0
         keepsLeak = true
+        burns = []
+        flashedAt = nil
+        tone = .none
+        startedOver = false
         leak = id == nil ? 0 : drawLeak()
         phase = id == nil ? .done : .blank
     }
@@ -305,6 +522,8 @@ final class DarkroomViewModel {
         stopTicking()
         if phase == .developing {
             level = 0
+            burns = []
+            flashedAt = nil
             phase = .blank
         }
     }

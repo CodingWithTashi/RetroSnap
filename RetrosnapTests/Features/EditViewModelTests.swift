@@ -87,6 +87,18 @@ struct EditViewModelTests {
         #expect(vm.draft == .neutral)
     }
 
+    @Test func resetLeavesWhatWasDoneInTheDarkroom() {
+        var print = PhotoAdjustments(intensity: 40, grain: 64, exposure: 5, contrast: -5, warmth: 18, leak: 2)
+        print.burns = [Burn(x: 0.5, y: 0.2, amount: 0.6)]
+        print.solarise = 80
+        print.tone = .selenium
+        let vm = make(preset: print)
+        vm.resetTapped()
+        #expect(vm.draft == PhotoAdjustments.neutral.keepingCraft(of: print))
+        #expect(vm.draft.intensity == 100 && vm.draft.exposure == 0)
+        #expect(vm.draft.leak == 2 && vm.draft.solarise == 80 && vm.draft.tone == .selenium && vm.draft.burns.count == 1)
+    }
+
     @Test func cancelDiscardsTheDraft() {
         let vm = make()
         vm.select(.grain)

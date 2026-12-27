@@ -38,6 +38,7 @@ struct TestWorld {
     let storage = MockStorageMonitor()
     let settings = InMemorySettingsStore()
     let notifications = MockNotificationScheduler()
+    let importer: MockPhotoImporter
     let reminder: DarkroomReminder
     let feedbackSpy = FeedbackSpy()
     let feedback: FeedbackCenter
@@ -56,6 +57,7 @@ struct TestWorld {
         settings.developsByHand = false
         photos = MockPhotoStore(photos: seed ?? SeedData.photos(clock: clock))
         camera = MockCameraService(clock: clock)
+        importer = MockPhotoImporter(clock: clock)
         feedback = FeedbackCenter(output: feedbackSpy, settings: settings)
         router = AppRouter(root: .camera, path: path)
         toasts = ToastCenter(scheduler: scheduler)

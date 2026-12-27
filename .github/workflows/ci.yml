@@ -1,14 +1,17 @@
 name: CI
 
+# TEMPORARY while the darkroom is being worked on: every push to the working branch is checked, and its
+# screenshots are kept on the branch so that they can be looked at. Goes back to `pull_request` after.
 on:
-  pull_request:
+  push:
+    branches: ['claude/**']
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   test:
@@ -69,3 +72,14 @@ jobs:
           path: |
             build.log
             docs/screenshots
+      # TEMPORARY: the pictures are looked at from the branch while the darkroom is being worked on.
+      - name: Keep the screenshots on this branch
+        if: always() && matrix.only == 'RetrosnapTests'
+        run: |
+          [ -d docs/screenshots ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git commit -m "Update the screenshots" || exit 0
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

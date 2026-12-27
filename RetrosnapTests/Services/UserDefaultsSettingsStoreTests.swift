@@ -76,6 +76,28 @@ final class UserDefaultsSettingsStoreTests {
         #expect(next.hasDeclinedPhotoLibrary)
     }
 
+    @Test func theDarkroomIsRemembered() {
+        let store = relaunched()
+        #expect(store.developsByHand)
+        #expect(store.printsMade == 0)
+        #expect(store.discoveries.isEmpty)
+        store.developsByHand = false
+        store.printsMade = 7
+        store.discoveries = [.turnedOver, .firstPrint]
+        store.notesSeen = 2
+
+        let next = relaunched()
+        #expect(!next.developsByHand)
+        #expect(next.printsMade == 7)
+        #expect(next.discoveries == [.firstPrint, .turnedOver])
+        #expect(next.notesSeen == 2)
+    }
+
+    @Test func aNoteThisVersionDoesNotKnowIsLeftOut() {
+        defaults.set(["firstPrint", "moonlight"], forKey: "discoveries")
+        #expect(relaunched().discoveries == [.firstPrint])
+    }
+
     @Test func theChosenPrinterSurvivesARelaunch() throws {
         let store = relaunched()
         #expect(store.printer == nil)

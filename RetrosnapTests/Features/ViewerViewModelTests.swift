@@ -8,7 +8,7 @@ struct ViewerViewModelTests {
     private func make(_ id: Photo.ID = "s2", sharing: (any PhotoSharing)? = nil) -> ViewerViewModel {
         ViewerViewModel(
             photoID: id, photos: world.photos, player: world.clipPlayer, sharing: sharing ?? world.sharing,
-            router: world.router, toasts: world.toasts,
+            settings: world.settings, router: world.router, toasts: world.toasts,
             dayLabeler: DayLabeler(clock: world.clock)
         )
     }
@@ -178,6 +178,29 @@ struct ViewerViewModelTests {
         vm.perform(.share)
         #expect(sheet.sharedIDs == ["s2", "s3"])
         #expect(world.router.path == [.gallery, .viewer("s2")])
+    }
+
+    @Test func aPrintCanBeSharedAsTheFilmOfItDeveloping() {
+        let sheet = ShareSpy()
+        let vm = make(sharing: sheet)
+        #expect(vm.canShareReel)
+        vm.reelTapped()
+        #expect(sheet.reelIDs == ["s2"])
+        #expect(world.settings.discoveries == [.onFilm])
+    }
+
+    @Test func aClipOrACollageHasNoFilmOfItDeveloping() {
+        var collage = world.photo("collage")
+        collage.isCollage = true
+        world.photos.add(collage)
+        let sheet = ShareSpy()
+        for id in ["collage", recordedClip().id] {
+            let vm = make(id, sharing: sheet)
+            #expect(!vm.canShareReel)
+            vm.reelTapped()
+        }
+        #expect(sheet.reelIDs.isEmpty)
+        #expect(world.settings.discoveries.isEmpty)
     }
 
     @Test func deleteGoesBackToTheGalleryAndUndoRestoresThePosition() {

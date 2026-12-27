@@ -1,11 +1,15 @@
+import PhotosUI
 import SwiftUI
 
 /// A tray under a red light. The sheet in it is held down with a finger until the picture has come up.
+/// Rubbing the paper darkens it there, and a lifted print can go back under or into a toning bath.
 struct DarkroomView: View {
     @State private var viewModel: DarkroomViewModel
     @Environment(\.designLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var isHolding = false
+    /// What was just chosen in the photo picker.
+    @State private var chosen: [PhotosPickerItem] = []
 
     init(viewModel: DarkroomViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -43,18 +47,44 @@ struct DarkroomView: View {
             viewModel.holding(isHolding)
         }
         .onDisappear(perform: viewModel.disappeared)
+        .photosPicker(isPresented: $viewModel.isChoosingPhotos, selection: $chosen, maxSelectionCount: 6, matching: .images)
+        .onChange(of: chosen) { _, items in
+            guard !items.isEmpty else { return }
+            chosen = []
+            Task {
+                var pictures: [Data] = []
+                for item in items {
+                    if let picture = try? await item.loadTransferable(type: Data.self) {
+                        pictures.append(picture)
+                    }
+                }
+                viewModel.chose(pictures, of: items.count)
+            }
+        }
     }
 
     private var header: some View {
         ScreenHeader(title: "Darkroom", subtitle: viewModel.phase == .done ? nil : viewModel.countText) {
             CircleIconButton(icon: .close, label: "Back to camera", fill: .black.opacity(0.35), action: viewModel.closeTapped)
         } trailing: {
-            if viewModel.phase == .done {
-                Color.clear.frame(width: 44, height: 44)
-            } else {
+            HStack(spacing: 8) {
                 CircleIconButton(
-                    icon: .trash, label: "Throw this sheet away", fill: .black.opacity(0.35), action: viewModel.discardTapped
+                    icon: .book, label: viewModel.notebookLabel, fill: .black.opacity(0.35), action: viewModel.notebookTapped
                 )
+                .overlay(alignment: .topTrailing) {
+                    if viewModel.hasNewNotes {
+                        Circle()
+                            .fill(RSColor.butter)
+                            .frame(width: 10, height: 10)
+                            .offset(x: -3, y: 3)
+                            .accessibilityHidden(true)
+                    }
+                }
+                if viewModel.phase != .done {
+                    CircleIconButton(
+                        icon: .trash, label: "Throw this sheet away", fill: .black.opacity(0.35), action: viewModel.discardTapped
+                    )
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -92,8 +122,20 @@ struct DarkroomView: View {
                     waitingActions
                 }
             }
-            .frame(height: 124, alignment: .bottom)
+            .frame(height: 176, alignment: .bottom)
         }
+    }
+
+    /// Where the photo itself lies on a sheet of this size: inside the Instant print's frame, or the paper's white edge.
+    private func photoBox(on sheet: CGSize) -> CGRect {
+        guard viewModel.photo?.camera == .instant else {
+            return CGRect(x: 10, y: 10, width: max(1, sheet.width - 20), height: max(1, sheet.height - 20))
+        }
+        let side = sheet.width * InstantPrint.side
+        return CGRect(
+            x: side, y: side, width: max(1, sheet.width - side * 2),
+            height: max(1, sheet.height - side - sheet.width * InstantPrint.bottom)
+        )
     }
 
     private func tray(sheet: CGSize) -> some View {
@@ -138,6 +180,13 @@ struct DarkroomView: View {
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    // The finger's place on the photo, so that rubbing darkens the picture under it.
+                    let box = photoBox(on: size)
+                    viewModel.rubbed(
+                        x: (value.location.x - box.minX) / box.width, y: (value.location.y - box.minY) / box.height
+                    )
+                }
                 .updating($isHolding) { _, isHolding, _ in
                     isHolding = true
                 }
@@ -169,14 +218,19 @@ struct DarkroomView: View {
             }
             .scrollIndicators(.hidden)
             .frame(height: 62)
-            QuietButton(title: "Develop all for me", fillsWidth: true, action: viewModel.developAllTapped)
+            HStack(spacing: 0) {
+                QuietButton(title: viewModel.bringInTitle, fillsWidth: true, action: viewModel.bringInTapped)
+                QuietButton(title: "Develop all for me", fillsWidth: true, action: viewModel.developAllTapped)
+            }
+            .padding(.horizontal, 16)
         }
         .opacity(viewModel.phase == .developing ? 0.25 : 1)
         .allowsHitTesting(viewModel.phase != .developing)
     }
 
     private var liftedActions: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
+            bathRow
             HStack(spacing: 0) {
                 QuietButton(title: "Start over", fillsWidth: true, action: viewModel.startOverTapped)
                 if viewModel.hasLeak {
@@ -186,6 +240,34 @@ struct DarkroomView: View {
             PrimaryButton(title: "Keep this print", action: viewModel.keepTapped)
         }
         .padding(.horizontal, 24)
+    }
+
+    /// The shelf of toning baths. A finished print can be dipped in any that has been earned.
+    private var bathRow: some View {
+        HStack(spacing: 0) {
+            ForEach(viewModel.baths) { bath in
+                let isSelected = bath == viewModel.tone
+                let isLocked = !viewModel.isOnShelf(bath)
+                Button {
+                    viewModel.bathTapped(bath)
+                } label: {
+                    VStack(spacing: 4) {
+                        BathBottle(tone: bath, isLocked: isLocked, height: 34)
+                        Text(bath.name)
+                            .font(.system(size: 10, weight: isSelected ? .bold : .regular, design: .serif))
+                            .foregroundStyle(isSelected ? RSColor.butter : RSColor.tertiaryText.opacity(isLocked ? 0.5 : 1))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 58)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScaleStyle(scale: 0.94))
+                .accessibilityLabel(viewModel.bathLabel(bath))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
     }
 
     // MARK: Nothing left
@@ -219,7 +301,10 @@ struct DarkroomView: View {
                 .accessibilityHidden(true)
             Spacer(minLength: 0)
             PrimaryButton(title: "Take another", icon: .camera, action: viewModel.closeTapped)
-            QuietButton(title: "See your prints", fillsWidth: true, action: viewModel.printsTapped)
+            HStack(spacing: 0) {
+                QuietButton(title: "See your prints", fillsWidth: true, action: viewModel.printsTapped)
+                QuietButton(title: viewModel.bringInTitle, fillsWidth: true, action: viewModel.bringInTapped)
+            }
         }
         .padding(.horizontal, 24)
     }

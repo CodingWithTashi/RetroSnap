@@ -28,6 +28,16 @@ final class PhotoShareSheet: PhotoSharing {
         }
     }
 
+    func shareReel(_ photo: Photo) {
+        let preparing = toasts.show("Making the film…")
+        exporter.exportReel(photo) { [weak self] file in
+            if file != nil {
+                self?.toasts.dismiss(preparing)
+            }
+            self?.present(file)
+        }
+    }
+
     /// Opens the sheet for a baked file, and removes the file once the sheet is done with it.
     private func present(_ file: URL?) {
         guard let file, let presenter = UIApplication.shared.topViewController else {

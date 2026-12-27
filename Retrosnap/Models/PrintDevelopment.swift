@@ -14,6 +14,15 @@ nonisolated enum PrintDevelopment {
     static let tick = Duration.milliseconds(33)
     static let levelPerTick = tick / duration
 
+    /// A print that has seen the light can go back under only while there is this much left to develop.
+    static let latestFlash = 0.94
+    /// How much further a flashed print has to develop before its tones have turned over completely.
+    static let turnover = 0.16
+    /// Put back under for less than this, the light has changed nothing.
+    static let flashSlack = 0.02
+    /// A finger has to travel this far, in widths of the photo, before it counts as rubbing and not as holding.
+    static let slack = 0.07
+
     /// Lifted early, a print is pale, soft and smooth; left in, it goes dark, hard and grainy.
     static func adjustments(at level: Double, leak: Int = 0) -> PhotoAdjustments {
         let level = min(1, max(0, level))
@@ -27,6 +36,12 @@ nonisolated enum PrintDevelopment {
             warmth: Int((pull * -6).rounded()),
             leak: leak
         )
+    }
+
+    /// How far a print flashed at one level has turned over by another, from 0 to 1.
+    static func solarisation(flashedAt flash: Double?, level: Double) -> Double {
+        guard let flash else { return 0 }
+        return min(1, max(0, (level - flash) / turnover))
     }
 
     /// How much of the picture has come up on the paper, from 0 to 1.

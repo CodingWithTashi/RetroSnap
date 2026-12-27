@@ -21,6 +21,8 @@ nonisolated struct Photo: Identifiable, Hashable, Sendable {
     var isCollage = false
     /// Exposed but not yet a print: it waits in the darkroom and is shown nowhere else.
     var isUndeveloped = false
+    /// Brought in from the Photos library, not taken with this camera.
+    var isBroughtIn = false
 
     var isVideo: Bool {
         videoSeconds != nil
@@ -41,6 +43,7 @@ extension Photo: Codable {
     /// Everything the library keeps. "Just now" belongs to the session and is left out.
     private enum CodingKeys: String, CodingKey {
         case id, image, camera, capturedAt, videoSeconds, videoFile, adjustments, location, isCollage, isUndeveloped
+        case isBroughtIn
     }
 
     /// Fields added after the first saved libraries are optional when reading one back.
@@ -56,5 +59,6 @@ extension Photo: Codable {
         location = try values.decodeIfPresent(PhotoLocation.self, forKey: .location)
         isCollage = try values.decodeIfPresent(Bool.self, forKey: .isCollage) ?? false
         isUndeveloped = try values.decodeIfPresent(Bool.self, forKey: .isUndeveloped) ?? false
+        isBroughtIn = try values.decodeIfPresent(Bool.self, forKey: .isBroughtIn) ?? false
     }
 }

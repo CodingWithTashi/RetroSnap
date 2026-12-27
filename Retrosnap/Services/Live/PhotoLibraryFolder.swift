@@ -73,7 +73,7 @@ nonisolated struct PhotoLibraryFolder: Hashable, Sendable {
         return try jpeg(image, quality: 0.8)
     }
 
-    private static func jpeg(_ image: CGImage, quality: Double) throws -> Data {
+    static func jpeg(_ image: CGImage, quality: Double) throws -> Data {
         let encoded = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(encoded, UTType.jpeg.identifier as CFString, 1, nil) else {
             throw CocoaError(.fileWriteUnknown)

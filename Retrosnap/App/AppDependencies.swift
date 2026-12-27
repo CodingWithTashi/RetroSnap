@@ -18,6 +18,7 @@ final class AppDependencies {
         let sharing: any PhotoSharing
         let printing: any PhotoPrinting
         let notifications: any NotificationScheduling
+        let importer: any PhotoImporting
         /// Decodes the library's files for the screen; nil while the library is in memory.
         let imageLoader: PhotoImageLoader?
         /// The camera's frames for the viewfinder; nil while the camera shows a still scene.
@@ -107,6 +108,7 @@ final class AppDependencies {
         DarkroomViewModel(
             photoID: photoID, photos: services.photos, settings: services.settings, saver: saver, feedback: feedback,
             router: router, toasts: toasts, scheduler: scheduler, dayLabeler: dayLabeler, reminder: darkroomReminder,
+            importer: services.importer, clock: services.clock,
             // About one sheet in five.
             drawLeak: { Int.random(in: 1...5) == 1 ? Int.random(in: PhotoAdjustments.leaks) : 0 },
             preset: boards.darkroom
@@ -120,8 +122,12 @@ final class AppDependencies {
     func makeViewerViewModel(photoID: Photo.ID) -> ViewerViewModel {
         ViewerViewModel(
             photoID: photoID, photos: services.photos, player: services.clipPlayer, sharing: services.sharing,
-            router: router, toasts: toasts, dayLabeler: dayLabeler
+            settings: services.settings, router: router, toasts: toasts, dayLabeler: dayLabeler
         )
+    }
+
+    func makeNotebookViewModel() -> NotebookViewModel {
+        NotebookViewModel(settings: services.settings, router: router)
     }
 
     func makeEditViewModel(photoID: Photo.ID) -> EditViewModel {
@@ -190,6 +196,7 @@ extension AppDependencies.Services {
             sharing: PhotoShareSheet(exporter: exporter, toasts: toasts),
             printing: AirPrinter(exporter: exporter, settings: settings),
             notifications: LiveNotificationScheduler(),
+            importer: PhotoImporter(folder: folder, clock: clock),
             imageLoader: loader,
             viewfinder: viewfinder,
             shotPreview: shotPreview

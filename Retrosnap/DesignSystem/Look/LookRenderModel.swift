@@ -16,6 +16,13 @@ nonisolated struct LookRenderModel: Hashable, Sendable {
     let grainOpacity: Double
     let leak: Int
     let leakOpacity: Double
+    /// How far the tones have turned over, from 0 to 1.
+    let solarise: Double
+    let tone: PrintTone
+    let toneOpacity: Double
+    /// The rubbed places, and how strongly they are drawn.
+    let burns: [Burn]
+    let burnOpacity: Double
     let warmHex: UInt32
     let warmOpacity: Double
     let brightness: Double
@@ -41,6 +48,11 @@ nonisolated struct LookRenderModel: Hashable, Sendable {
         grainOpacity = min(1, look.grain * grainScale * (0.4 + 0.6 * strength))
         leak = adjustments.leak
         leakOpacity = adjustments.leak == 0 ? 0 : strength
+        solarise = Double(min(100, max(0, adjustments.solarise))) / 100 * strength
+        tone = adjustments.tone
+        toneOpacity = adjustments.tone == .none ? 0 : Self.toneStrength * strength
+        burns = adjustments.burns
+        burnOpacity = adjustments.burns.isEmpty ? 0 : strength
         warmHex = adjustments.warmth >= 0 ? 0xFF8A00 : 0x2F6BFF
         warmOpacity = Double(abs(adjustments.warmth)) / 100
         brightness = 1 + Double(adjustments.exposure) / 100
@@ -48,6 +60,9 @@ nonisolated struct LookRenderModel: Hashable, Sendable {
         stamp = stampEnabled && strength > 0.3 ? look.stamp : .none
         isFramed = framed && camera == .instant
     }
+
+    /// A bath takes nearly all of a print's own colour, and leaves a trace of it.
+    static let toneStrength = 0.92
 
     /// Light and contrast run as a second pass over the finished photo, only when they are set.
     var needsAdjustmentPass: Bool {

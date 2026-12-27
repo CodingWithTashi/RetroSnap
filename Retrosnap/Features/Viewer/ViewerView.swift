@@ -71,7 +71,11 @@ struct ViewerView: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Color.clear.frame(width: 44, height: 44)
+            if viewModel.canShareReel {
+                CircleIconButton(icon: .film, label: "Share how it developed", action: viewModel.reelTapped)
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
         }
         .frame(height: 44)
     }

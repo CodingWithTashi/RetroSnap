@@ -12,7 +12,7 @@ import Foundation
 nonisolated struct LaunchScenario: Equatable, Sendable {
     enum Screen: String, Sendable {
         case welcome, how, permCam, permLib
-        case camera, carousel, result, darkroom, gallery, viewer, edit, collage, print, settings
+        case camera, carousel, result, darkroom, notebook, gallery, viewer, edit, collage, print, settings
         /// Debug-only design system pages.
         case catalog, look
     }
@@ -37,7 +37,10 @@ nonisolated struct LaunchScenario: Equatable, Sendable {
     var sheet = false
     var collageStep = 1
     /// The darkroom with a sheet part way through: `-rsDevelop 0.5`, and `-rsLifted 1` with the light on.
+    /// `-rsTone sepia` dips it in a bath, `-rsSolarise 1` turns its tones over, `-rsBurn 1` rubs its top corners.
     var darkroom = DarkroomViewModel.Preset()
+    /// How many notebook entries have been found, which decides the toning baths there are to use.
+    var notes = 0
     /// How many prints have been made, which decides the films there are to use.
     var prints = 0
     /// Photos wait in the darkroom; `-rsByHand 0` finishes them as they are taken.
@@ -73,8 +76,12 @@ nonisolated struct LaunchScenario: Equatable, Sendable {
         collageStep = min(3, max(1, value("-rsCollageStep").flatMap(Int.init) ?? 1))
         darkroom = DarkroomViewModel.Preset(
             level: value("-rsDevelop").flatMap(Double.init), isLifted: isOn("-rsLifted"),
-            leak: value("-rsLeak").flatMap(Int.init) ?? 0
+            leak: value("-rsLeak").flatMap(Int.init) ?? 0,
+            tone: value("-rsTone").flatMap(PrintTone.init(rawValue:)) ?? .none,
+            solarise: min(1, max(0, value("-rsSolarise").flatMap(Double.init) ?? 0)),
+            burns: isOn("-rsBurn") ? Self.posedBurns : []
         )
+        notes = min(Discovery.allCases.count, max(0, value("-rsNotes").flatMap(Int.init) ?? 0))
         prints = value("-rsPrints").flatMap(Int.init) ?? 0
         developsByHand = value("-rsByHand") != "0"
         tool = value("-rsTool").flatMap(EditTool.init(rawValue:))
@@ -118,6 +125,8 @@ nonisolated struct LaunchScenario: Equatable, Sendable {
             return (.camera, [.gallery])
         case .darkroom:
             return (.camera, [.darkroom(photoID)])
+        case .notebook:
+            return (.camera, [.notebook])
         case .settings:
             return (.camera, [.gallery, .settings])
         case .result:
@@ -132,6 +141,12 @@ nonisolated struct LaunchScenario: Equatable, Sendable {
             return (.camera, [.gallery] + (photo.map { [.viewer($0), .collage(seed: $0)] } ?? []))
         }
     }
+
+    /// A sky rubbed darker: what `-rsBurn 1` poses.
+    static let posedBurns = [
+        Burn(x: 0.2, y: 0.12, amount: 0.9), Burn(x: 0.5, y: 0.08, amount: 1), Burn(x: 0.8, y: 0.12, amount: 0.9),
+        Burn(x: 0.08, y: 0.9, amount: 0.7), Burn(x: 0.92, y: 0.9, amount: 0.7),
+    ]
 
     /// Parses "warmth=18,grain=64" using the prototype's slider keys.
     private static func adjustments(from text: String) -> PhotoAdjustments {

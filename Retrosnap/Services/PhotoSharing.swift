@@ -5,4 +5,6 @@ protocol PhotoSharing: AnyObject {
     func share(_ photo: Photo)
     /// Shares a collage as arranged, whether or not it has been saved.
     func share(_ collage: Collage)
+    /// Shares a short film of the print coming up in the tray.
+    func shareReel(_ photo: Photo)
 }

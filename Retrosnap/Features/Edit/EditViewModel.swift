@@ -78,8 +78,9 @@ final class EditViewModel {
         isComparing = false
     }
 
+    /// The sliders go back to where they started. What was done in the darkroom stays in the print.
     func resetTapped() {
-        draft = .neutral
+        draft = PhotoAdjustments.neutral.keepingCraft(of: draft)
     }
 
     func cancelTapped() {

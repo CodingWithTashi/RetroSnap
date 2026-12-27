@@ -8,6 +8,7 @@ nonisolated enum RSIcon: CaseIterable, Sendable {
     case camera, cameraSlash, photos, gear
     case share, sliders, printer, collage, trash
     case play
+    case book, film
 
     fileprivate enum Element {
         case path(String)
@@ -61,6 +62,11 @@ nonisolated enum RSIcon: CaseIterable, Sendable {
             [.path("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5")]
         case .play:
             [.path("M7 4.5v15l12.5-7.5z")]
+        case .book:
+            [.path("M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10M9 8.5h5")]
+        case .film:
+            [.roundedRect(x: 3, y: 4, width: 18, height: 16, radius: 2.5),
+             .path("M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5")]
         }
     }
 }

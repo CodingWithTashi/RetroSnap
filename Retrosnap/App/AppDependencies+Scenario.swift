@@ -100,6 +100,8 @@ extension AppDependencies.Services {
         settings.hasTakenFirstPhoto = startsInApp
         settings.developsByHand = scenario.developsByHand
         settings.printsMade = scenario.prints
+        settings.discoveries = Set(Discovery.allCases.prefix(scenario.notes))
+        settings.notesSeen = scenario.notes
 
         return AppDependencies.Services(
             clock: clock,
@@ -114,6 +116,7 @@ extension AppDependencies.Services {
             sharing: MockPhotoSharer(toasts: toasts),
             printing: MockPhotoPrinter(),
             notifications: MockNotificationScheduler(),
+            importer: MockPhotoImporter(clock: clock),
             imageLoader: nil,
             viewfinder: nil,
             shotPreview: nil

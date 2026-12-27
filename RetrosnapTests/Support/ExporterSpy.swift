@@ -28,6 +28,10 @@ final class ExporterSpy: PhotoExporting {
         completion(nil)
     }
 
+    func exportReel(_ photo: Photo, completion: @escaping @MainActor (URL?) -> Void) {
+        completion(nil)
+    }
+
     func makeCollage(_ collage: Collage, completion: @escaping @MainActor (Photo?) -> Void) {
         collages.append(collage)
         collageCompletion = completion

@@ -72,6 +72,8 @@ struct RootView: View {
             CollageView(viewModel: app.makeCollageViewModel(seedID: seed))
         case .settings:
             SettingsView(viewModel: app.makeSettingsViewModel())
+        case .notebook:
+            NotebookView(viewModel: app.makeNotebookViewModel())
         case .cameraCarousel:
             CameraCarouselView(
                 viewModel: app.cameraViewModel, stamp: app.dayLabeler.stamp(for: app.services.clock.now),

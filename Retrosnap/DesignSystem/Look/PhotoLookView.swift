@@ -69,6 +69,9 @@ struct PhotoLookView: View {
     private func photo(_ model: LookRenderModel, size: CGSize) -> some View {
         ZStack {
             rendered(model, size: size)
+            if model.burnOpacity > 0 {
+                BurnLayer(burns: model.burns, opacity: model.burnOpacity)
+            }
             if let stamp {
                 PhotoStampView(text: stamp, kind: model.stamp, size: size, bottomInset: stampBottom, topInset: stampTop)
             }
@@ -108,6 +111,32 @@ struct PhotoLookView: View {
                 .padding(.top, size.height * 0.05)
                 .frame(width: size.width, height: size.height, alignment: .topTrailing)
         }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The places rubbed darker in the tray: warm black, fading out from the middle of each.
+/// `LookRenderer` draws the same gradients into the files that leave the app.
+private struct BurnLayer: View {
+    let burns: [Burn]
+    let opacity: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let radius = Burn.radius * size.width
+            for burn in burns where burn.amount > 0 {
+                let centre = CGPoint(x: burn.x * size.width, y: burn.y * size.height)
+                let dark = Color(hex: Burn.hex, opacity: burn.amount * Burn.strength * opacity)
+                context.fill(
+                    Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2)),
+                    with: .radialGradient(
+                        Gradient(colors: [dark, Color(hex: Burn.hex, opacity: 0)]),
+                        center: centre, startRadius: 0, endRadius: radius
+                    )
+                )
+            }
+        }
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }

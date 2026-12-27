@@ -180,6 +180,32 @@ final class MockPhotoExporter: PhotoExporting {
     func exportCollage(_ collage: Collage, completion: @escaping @MainActor (URL?) -> Void) {
         completion(nil)
     }
+
+    func exportReel(_ photo: Photo, completion: @escaping @MainActor (URL?) -> Void) {
+        completion(nil)
+    }
+}
+
+/// An importer that hands back the stock photos, whatever was chosen.
+final class MockPhotoImporter: PhotoImporting {
+    private static let pictures = [1015, 1069, 1039, 237]
+    private let clock: any DateProviding
+    private var count = 0
+
+    init(clock: any DateProviding) {
+        self.clock = clock
+    }
+
+    func makeSheets(from pictures: [Data], film: CameraStyle, completion: @escaping @MainActor ([Photo]) -> Void) {
+        let sheets = pictures.map { _ in
+            count += 1
+            return Photo(
+                id: "brought-\(count)", image: .photo(Self.pictures[count % Self.pictures.count]), camera: film,
+                capturedAt: clock.now, isUndeveloped: true, isBroughtIn: true
+            )
+        }
+        completion(sheets)
+    }
 }
 
 /// The prototype's printer: always there, and every job reaches it at once.
@@ -207,6 +233,10 @@ final class MockPhotoSharer: PhotoSharing {
     }
 
     func share(_ collage: Collage) {
+        toasts.show("Share sheet opens here")
+    }
+
+    func shareReel(_ photo: Photo) {
         toasts.show("Share sheet opens here")
     }
 }
@@ -311,5 +341,7 @@ final class InMemorySettingsStore: SettingsStoring {
     var printsMade = 0
     var darkroomReminder = false
     var hasOfferedReminder = false
+    var discoveries: Set<Discovery> = []
+    var notesSeen = 0
 }
 #endif

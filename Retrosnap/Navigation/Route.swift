@@ -23,4 +23,6 @@ nonisolated enum Route: Hashable, Sendable {
     /// The three collage steps are state inside the screen, not routes.
     case collage(seed: Photo.ID?)
     case settings
+    /// What has been found out in the darkroom, and the toning baths it has earned.
+    case notebook
 }

@@ -21,6 +21,8 @@ final class UserDefaultsSettingsStore: SettingsStoring {
         static let printsMade = "printsMade"
         static let darkroomReminder = "darkroomReminder"
         static let hasOfferedReminder = "hasOfferedReminder"
+        static let discoveries = "discoveries"
+        static let notesSeen = "notesSeen"
     }
 
     var saveToPhotos: Bool { didSet { defaults.set(saveToPhotos, forKey: Key.saveToPhotos) } }
@@ -41,6 +43,10 @@ final class UserDefaultsSettingsStore: SettingsStoring {
     var printsMade: Int { didSet { defaults.set(printsMade, forKey: Key.printsMade) } }
     var darkroomReminder: Bool { didSet { defaults.set(darkroomReminder, forKey: Key.darkroomReminder) } }
     var hasOfferedReminder: Bool { didSet { defaults.set(hasOfferedReminder, forKey: Key.hasOfferedReminder) } }
+    var discoveries: Set<Discovery> {
+        didSet { defaults.set(discoveries.map(\.rawValue).sorted(), forKey: Key.discoveries) }
+    }
+    var notesSeen: Int { didSet { defaults.set(notesSeen, forKey: Key.notesSeen) } }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -58,6 +64,8 @@ final class UserDefaultsSettingsStore: SettingsStoring {
         printsMade = defaults.integer(forKey: Key.printsMade)
         darkroomReminder = defaults.bool(forKey: Key.darkroomReminder)
         hasOfferedReminder = defaults.bool(forKey: Key.hasOfferedReminder)
+        discoveries = Set((defaults.stringArray(forKey: Key.discoveries) ?? []).compactMap(Discovery.init(rawValue:)))
+        notesSeen = defaults.integer(forKey: Key.notesSeen)
         locationOnPhotos = defaults.bool(forKey: Key.locationOnPhotos)
         versionText = appVersion.map { "Version \($0)" } ?? ""
         printer = defaults.data(forKey: Key.printer).flatMap { try? JSONDecoder().decode(SavedPrinter.self, from: $0) }

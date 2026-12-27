@@ -30,4 +30,8 @@ protocol SettingsStoring: AnyObject {
     var darkroomReminder: Bool { get set }
     /// The reminder has been offered once and is not offered again.
     var hasOfferedReminder: Bool { get set }
+    /// What has been written in the darkroom notebook. Toning baths are earned with it.
+    var discoveries: Set<Discovery> { get set }
+    /// How many notebook entries had been found when the notebook was last open.
+    var notesSeen: Int { get set }
 }

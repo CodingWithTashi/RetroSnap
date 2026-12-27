@@ -54,6 +54,23 @@ struct LaunchScenarioTests {
         #expect(s.collageStep == 3)
     }
 
+    @Test func readsTheDarkroomBoardOptions() {
+        let s = scenario(
+            "-rsScreen", "darkroom", "-rsDevelop", "0.6", "-rsLifted", "1", "-rsLeak", "2", "-rsTone", "iron",
+            "-rsSolarise", "0.5", "-rsBurn", "1", "-rsPrints", "9", "-rsNotes", "40", "-rsByHand", "0"
+        )
+        #expect(s.darkroom.level == 0.6)
+        #expect(s.darkroom.isLifted)
+        #expect(s.darkroom.leak == 2)
+        #expect(s.darkroom.tone == .iron)
+        #expect(s.darkroom.solarise == 0.5)
+        #expect(s.darkroom.burns == LaunchScenario.posedBurns)
+        #expect(s.prints == 9)
+        #expect(s.notes == 16)
+        #expect(!s.developsByHand)
+        #expect(scenario("-rsTone", "tea").darkroom == DarkroomViewModel.Preset())
+    }
+
     @Test func collageStepIsClampedToTheThreeSteps() {
         #expect(scenario("-rsCollageStep", "9").collageStep == 3)
         #expect(scenario("-rsCollageStep", "0").collageStep == 1)
@@ -119,6 +136,8 @@ struct LaunchScenarioTests {
         ("carousel", [.cameraCarousel]),
         ("result", [.result("s1")]),
         ("gallery", [.gallery]),
+        ("darkroom", [.darkroom(nil)]),
+        ("notebook", [.notebook]),
         ("viewer", [.gallery, .viewer("s1")]),
         ("edit", [.gallery, .viewer("s1"), .edit("s1")]),
         ("print", [.gallery, .viewer("s1"), .print("s1")]),

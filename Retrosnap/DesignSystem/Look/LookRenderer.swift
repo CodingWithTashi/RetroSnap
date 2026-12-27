@@ -39,7 +39,8 @@ nonisolated final class LookRenderer: @unchecked Sendable {
     }
 
     /// The photo with its look: the filtered picture at the effect strength over the plain one, the
-    /// tint/flash/fade/bleed/scanline/vignette/warmth/grain layers, the stamp, then Light and Contrast.
+    /// tint/flash/fade/bleed/scanline/vignette/warmth/grain layers, the places rubbed darker, the stamp,
+    /// then Light and Contrast.
     /// - Parameters:
     ///   - photo: The picture upright, with its bottom-left corner at zero.
     ///   - scale: Pixels per point.
@@ -68,7 +69,9 @@ nonisolated final class LookRenderer: @unchecked Sendable {
             CIVector(x: uniforms.flash, y: uniforms.fade, z: uniforms.chroma, w: uniforms.scan),
             CIVector(x: uniforms.vignette, y: uniforms.grain),
             CIVector(x: uniforms.leak, y: uniforms.leakOpacity),
+            CIVector(x: uniforms.solarise, y: uniforms.tone, z: uniforms.toneOpacity, w: 0),
         ]) ?? image
+        image = Self.burned(image, burns: model.burns, opacity: model.burnOpacity)
 
         if let stamp {
             image = stamp.composited(over: image).cropped(to: extent)
@@ -96,6 +99,29 @@ nonisolated final class LookRenderer: @unchecked Sendable {
         return looked
             .transformed(by: CGAffineTransform(translationX: layout.photoOrigin.x, y: layout.photoOrigin.y))
             .composited(over: sheet)
+    }
+
+    /// The places rubbed darker in the tray: warm black, fading out from the middle of each.
+    /// `PhotoLookView` draws the same gradients on screen.
+    private static func burned(_ image: CIImage, burns: [Burn], opacity: Double) -> CIImage {
+        guard opacity > 0 else { return image }
+        let extent = image.extent
+        let dark = rgbComponents(hex: Burn.hex)
+        var image = image
+        for burn in burns where burn.amount > 0 {
+            let spot = CIFilter.radialGradient()
+            // Core Image counts rows from the bottom; a burn counts them from the top.
+            spot.center = CGPoint(x: extent.minX + burn.x * extent.width, y: extent.maxY - burn.y * extent.height)
+            spot.radius0 = 0
+            spot.radius1 = Float(Burn.radius * extent.width)
+            spot.color0 = CIColor(
+                red: dark.red, green: dark.green, blue: dark.blue, alpha: burn.amount * Burn.strength * opacity
+            )
+            spot.color1 = CIColor(red: dark.red, green: dark.green, blue: dark.blue, alpha: 0)
+            guard let gradient = spot.outputImage else { continue }
+            image = gradient.cropped(to: extent).composited(over: image)
+        }
+        return image
     }
 
     private static func blend(_ top: CIImage, over bottom: CIImage, opacity: Double) -> CIImage {

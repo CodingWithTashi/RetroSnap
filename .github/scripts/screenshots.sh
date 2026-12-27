@@ -6,6 +6,9 @@ udid=$1
 app=$2
 mkdir -p docs/screenshots
 xcrun simctl bootstatus "$udid" -b
+# The unit tests leave four frames of a print's film in the test host's temporary folder.
+find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" -path '*reel-frames*' -name 'reel-frame-*.jpg' \
+  -exec cp {} docs/screenshots/ \; 2> /dev/null || true
 xcrun simctl install "$udid" "$app"
 
 shoot() {
@@ -32,4 +35,10 @@ shoot 13-blueprint -rsScreen look -rsCamera blue
 shoot 14-night-bus -rsScreen look -rsCamera bus
 shoot 15-attic -rsScreen look -rsCamera attic
 shoot 16-ember -rsScreen look -rsCamera ember
+shoot 17-burned -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsBurn 1 -rsNotes 4 -rsPhoto s1
+shoot 18-solarised -rsScreen darkroom -rsDevelop 0.6 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s2
+shoot 19-sepia -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone sepia -rsNotes 12 -rsPhoto s1
+shoot 20-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s4
+shoot 21-notebook -rsScreen notebook -rsNotes 7
+shoot 22-viewer -rsScreen viewer
 sips --resampleWidth 590 docs/screenshots/*.jpg > /dev/null

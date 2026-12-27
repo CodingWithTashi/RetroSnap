@@ -14,6 +14,9 @@ protocol PhotoExporting: AnyObject {
     func makeCollage(_ collage: Collage, completion: @escaping @MainActor (Photo?) -> Void)
     /// Bakes a collage into a file in the temporary folder, for sharing without saving it.
     func exportCollage(_ collage: Collage, completion: @escaping @MainActor (URL?) -> Void)
+    /// Makes a short film of the print coming up in the tray, in the temporary folder, for sharing.
+    /// The completion gets the file, or nil when it could not be made.
+    func exportReel(_ photo: Photo, completion: @escaping @MainActor (URL?) -> Void)
     /// How far along each clip being baked is, from 0 to 1. Photos bake too fast to appear here.
     var progress: [Photo.ID: Double] { get }
 }

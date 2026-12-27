@@ -107,6 +107,58 @@ struct LookRendererTests {
         #expect((changes.min() ?? 1) == 0)
     }
 
+    // MARK: Darkroom craft
+
+    private let clean = PhotoAdjustments(intensity: 100, grain: 0)
+
+    @Test func aRubbedPlaceIsDarkerAndTheRestIsLeftAlone() {
+        let grey = CIImage.flat(red: 0.6, green: 0.6, blue: 0.6, width: 60, height: 80)
+        var rubbed = clean
+        rubbed.burns = [Burn(x: 0.25, y: 0.25, amount: 1)]
+        let before = renderer.render(grey, model: model(.digicam, clean), scale: 1)
+        let after = renderer.render(grey, model: model(.digicam, rubbed), scale: 1)
+        // A quarter of the way in from the top-left corner, where it was rubbed.
+        #expect(renderer.context.pixel(of: after, x: 15, y: 20).red < renderer.context.pixel(of: before, x: 15, y: 20).red - 25)
+        let far = renderer.context.pixel(of: before, x: 55, y: 75)
+        #expect(renderer.context.pixel(of: after, x: 55, y: 75).isClose(to: far, tolerance: 1))
+    }
+
+    @Test func solarisingTurnsTheHighlightsDark() {
+        let pale = CIImage.flat(red: 0.95, green: 0.95, blue: 0.95, width: 30, height: 40)
+        var turned = clean
+        turned.solarise = 100
+        let before = centre(renderer.render(pale, model: model(.nocturne, clean), scale: 1))
+        let after = centre(renderer.render(pale, model: model(.nocturne, turned), scale: 1))
+        #expect(before.red > 230)
+        #expect(after.red < before.red - 100)
+    }
+
+    @Test func solarisingLeavesTheShadowsWhereTheyWere() {
+        let dark = CIImage.flat(red: 0.04, green: 0.04, blue: 0.04, width: 30, height: 40)
+        var turned = clean
+        turned.solarise = 100
+        let before = centre(renderer.render(dark, model: model(.digicam, clean), scale: 1))
+        let after = centre(renderer.render(dark, model: model(.digicam, turned), scale: 1))
+        #expect(abs(after.red - before.red) < 40)
+    }
+
+    @Test(arguments: PrintTone.baths)
+    func aToningBathGivesThePrintItsColour(tone: PrintTone) {
+        let grey = CIImage.flat(red: 0.5, green: 0.5, blue: 0.5, width: 30, height: 40)
+        var toned = clean
+        toned.tone = tone
+        let plain = centre(renderer.render(grey, model: model(.nocturne, clean), scale: 1))
+        let pixel = centre(renderer.render(grey, model: model(.nocturne, toned), scale: 1))
+        #expect(plain.red == plain.blue)
+        switch tone {
+        case .sepia, .copper: #expect(pixel.red > pixel.blue + 20)
+        case .selenium: #expect(pixel.red > pixel.green + 8)
+        case .gold: #expect(pixel.blue > pixel.red)
+        case .iron: #expect(pixel.blue > pixel.red + 20)
+        case .none: break
+        }
+    }
+
     // MARK: The saved picture
 
     @Test func aPhotoIsSavedWholeAtItsOwnSize() {

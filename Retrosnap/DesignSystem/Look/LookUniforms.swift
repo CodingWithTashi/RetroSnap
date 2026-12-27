@@ -41,6 +41,10 @@ nonisolated struct LookUniforms: Hashable, Sendable {
     /// Which light leak, and how strong.
     let leak: Double
     let leakOpacity: Double
+    /// How far the tones have turned over, then which toning bath and how strong.
+    let solarise: Double
+    let tone: Double
+    let toneOpacity: Double
     let brightness: Double
     let contrast: Double
 
@@ -56,6 +60,9 @@ nonisolated struct LookUniforms: Hashable, Sendable {
         grain = model.grainOpacity
         leak = Double(model.leak)
         leakOpacity = model.leakOpacity
+        solarise = model.solarise
+        tone = Double(model.tone.kind)
+        toneOpacity = model.toneOpacity
         brightness = model.brightness
         contrast = model.contrast
     }
