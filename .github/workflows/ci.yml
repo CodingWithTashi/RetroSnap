@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: ['claude/**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick a simulator
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              if "iOS-26" not in runtime: continue
+              version = [int(n) for n in runtime.split("iOS-")[1].split("-")]
+              found += [(version, d["name"], d["udid"]) for d in devices if d["name"].startswith("iPhone 17")]
+          print(max(found)[2])')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+      - name: Build and run the unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project Retrosnap.xcodeproj -scheme Retrosnap \
+            -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
+            -only-testing:RetrosnapTests CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: unre|✘|Test run|TEST|BUILD" 
+      - name: Screenshots
+        if: success()
+        run: .github/scripts/screenshots.sh "$UDID" build/Build/Products/Debug-iphonesimulator/Retrosnap.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: |
+            build.log
+            screenshots
