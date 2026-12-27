@@ -94,6 +94,19 @@ struct LookRendererTests {
         #expect(centre(image).isClose(to: Pixel(red: 120, green: 120, blue: 120), tolerance: 1))
     }
 
+    @Test(arguments: PhotoAdjustments.leaks)
+    func aLightLeakBrightensPartOfThePictureOnly(leak: Int) {
+        let grey = CIImage.flat(red: 0.3, green: 0.3, blue: 0.3, width: 60, height: 80)
+        let clean = PhotoAdjustments(intensity: 100, grain: 0)
+        let leaked = PhotoAdjustments(intensity: 100, grain: 0, leak: leak)
+        let before = renderer.render(grey, model: model(.digicam, clean), scale: 1)
+        let after = renderer.render(grey, model: model(.digicam, leaked), scale: 1)
+        let everywhere = renderer.context.pixels(of: before, in: grey.extent)
+        let changes = zip(everywhere, renderer.context.pixels(of: after, in: grey.extent)).map { $1.red - $0.red }
+        #expect((changes.max() ?? 0) > 60)
+        #expect((changes.min() ?? 1) == 0)
+    }
+
     // MARK: The saved picture
 
     @Test func aPhotoIsSavedWholeAtItsOwnSize() {
