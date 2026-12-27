@@ -323,23 +323,22 @@ final class PhotoExporterTests {
 
     // MARK: The film of a print developing
 
-    @Test func aPrintsFilmIsAnUprightSixSecondMovie() async throws {
-        let film = try #require(await exporter.reelFile(for: try shot(.film)))
+    @Test func aPrintsFilmStartsOnBlankPaperUnderTheRedLightAndEndsOnThePrint() async throws {
+        var photo = try shot(.film)
+        photo.adjustments = PhotoAdjustments(intensity: 100, grain: 0)
+        let film = try #require(await exporter.reelFile(for: photo))
         defer { try? FileManager.default.removeItem(at: film) }
+
+        // An upright six-second movie. One film is made for all of this, because drawing its 180 frames
+        // is slow on a simulator.
         let asset = AVURLAsset(url: film)
         let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
         let size = try await track.load(.naturalSize)
         #expect(size == DevelopingReel.size)
         let seconds = try await asset.load(.duration).seconds
         #expect(abs(seconds - DevelopingReel.seconds) < 0.2)
-    }
 
-    @Test func theFilmStartsOnBlankPaperUnderTheRedLightAndEndsOnThePrint() async throws {
-        var photo = try shot(.film)
-        photo.adjustments = PhotoAdjustments(intensity: 100, grain: 0)
-        let film = try #require(await exporter.reelFile(for: photo))
-        defer { try? FileManager.default.removeItem(at: film) }
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: film))
+        let generator = AVAssetImageGenerator(asset: asset)
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         let first = CIImage(cgImage: try await generator.image(at: CMTime(seconds: 0.2, preferredTimescale: 600)).image)

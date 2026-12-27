@@ -283,7 +283,12 @@ struct DarkroomViewModelTests {
         let vm = make()
         vm.bringInTapped()
         #expect(vm.isChoosingPhotos)
+        #expect(vm.bringInTitle == "Bring in photos")
+        // Photos kept in iCloud take a moment to arrive, and the button says so meanwhile.
+        vm.fetchingChosenPhotos()
+        #expect(vm.bringInTitle == "Bringing them in…")
         vm.chose([Data([1]), Data([2])], of: 2)
+        #expect(vm.bringInTitle == "Bring in photos")
         let sheets = world.photos.waitingSheets
         #expect(sheets.count == 5)
         #expect(sheets.last?.camera == .nocturne)

@@ -437,10 +437,14 @@ final class DarkroomViewModel {
         isChoosingPhotos = true
     }
 
+    /// Photos were picked and the phone is fetching them, which takes a while for ones kept in iCloud.
+    func fetchingChosenPhotos() {
+        isBringingIn = true
+    }
+
     /// Pictures were chosen from the Photos library. Each becomes a sheet on the film in the camera.
     /// - Parameter asked: How many were chosen; some may not have been readable.
     func chose(_ pictures: [Data], of asked: Int) {
-        guard !isBringingIn else { return }
         guard !pictures.isEmpty else {
             broughtIn([], of: asked)
             return

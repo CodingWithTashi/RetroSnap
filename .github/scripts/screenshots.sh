@@ -4,15 +4,14 @@
 set -euo pipefail
 udid=$1
 app=$2
-mkdir -p docs/screenshots docs/store-raw
+mkdir -p docs/screenshots
 xcrun simctl bootstatus "$udid" -b
-# The clock every App Store screenshot shows.
+# The clock App Store screenshots show.
 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 \
   --wifiBars 3 --cellularMode active --cellularBars 4 || true
 # The unit tests leave four frames of a print's film in the test host's temporary folder.
 find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" -path '*reel-frames*' -name 'reel-frame-*.jpg' \
   -exec cp {} docs/screenshots/ \; 2> /dev/null || true
-cp docs/screenshots/reel-frame-*.jpg docs/store-raw/ 2> /dev/null || true
 xcrun simctl install "$udid" "$app"
 
 shoot() {
@@ -22,32 +21,6 @@ shoot() {
   sleep 4
   xcrun simctl io "$udid" screenshot --type=jpeg "docs/screenshots/$name.jpg" > /dev/null
 }
-
-# TEMPORARY: the same at full size, to make the App Store screenshots from.
-store() {
-  local name=$1
-  shift
-  xcrun simctl launch --terminate-running-process "$udid" com.retrosnap.vintagecamera "$@" > /dev/null
-  sleep 4
-  xcrun simctl io "$udid" screenshot --type=jpeg "docs/store-raw/$name.jpg" > /dev/null
-  sips -s format jpeg -s formatOptions 82 "docs/store-raw/$name.jpg" --out "docs/store-raw/$name.jpg" > /dev/null
-}
-
-store develop -rsScreen darkroom -rsDevelop 0.5 -rsPhoto s1 -rsNotes 6
-store print -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsLeak 1 -rsPhoto s1 -rsNotes 6
-store burn -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsBurn 1 -rsNotes 6 -rsPhoto s7
-store solarise-a -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s3
-store solarise-b -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s7
-store solarise-c -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s1
-store tone-sepia -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone sepia -rsNotes 12 -rsPhoto s1
-store tone-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s7
-store tone-copper -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone copper -rsNotes 12 -rsPhoto s5
-store tone-selenium -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone selenium -rsNotes 12 -rsPhoto s3
-store notebook -rsScreen notebook -rsNotes 9
-store films -rsScreen camera -rsSheet 1 -rsPrints 14
-store camera -rsScreen camera -rsPrints 14
-store gallery -rsScreen gallery
-store welcome -rsScreen welcome -rsDevelop 0.7 -rsLifted 1
 
 shoot 01-welcome -rsScreen welcome
 shoot 02-how -rsScreen how
@@ -66,9 +39,9 @@ shoot 14-night-bus -rsScreen look -rsCamera bus
 shoot 15-attic -rsScreen look -rsCamera attic
 shoot 16-ember -rsScreen look -rsCamera ember
 shoot 17-burned -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsBurn 1 -rsNotes 4 -rsPhoto s1
-shoot 18-solarised -rsScreen darkroom -rsDevelop 0.6 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s2
+shoot 18-solarised -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s3
 shoot 19-sepia -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone sepia -rsNotes 12 -rsPhoto s1
-shoot 20-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s4
+shoot 20-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s7
 shoot 21-notebook -rsScreen notebook -rsNotes 7
 shoot 22-viewer -rsScreen viewer
 shoot 23-welcome-print -rsScreen welcome -rsDevelop 0.7 -rsLifted 1

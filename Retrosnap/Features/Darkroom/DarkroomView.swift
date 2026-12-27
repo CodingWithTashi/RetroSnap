@@ -51,6 +51,7 @@ struct DarkroomView: View {
         .onChange(of: chosen) { _, items in
             guard !items.isEmpty else { return }
             chosen = []
+            viewModel.fetchingChosenPhotos()
             Task {
                 var pictures: [Data] = []
                 for item in items {
