@@ -70,8 +70,8 @@ extension CIContext {
             image, toBitmap: &bytes, rowBytes: width * 4, bounds: region,
             format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)
         )
-        return stride(from: 0, to: bytes.count, by: 4).map {
-            Pixel(red: Int(bytes[$0]), green: Int(bytes[$0 + 1]), blue: Int(bytes[$0 + 2]))
+        return stride(from: 0, to: bytes.count, by: 4).map { (index: Int) -> Pixel in
+            Pixel(red: Int(bytes[index]), green: Int(bytes[index + 1]), blue: Int(bytes[index + 2]))
         }
     }
 }

@@ -50,7 +50,7 @@ struct ResultView: View {
             HStack(spacing: 6) {
                 if !viewModel.isDeveloping {
                     RSIconView(.check, size: 14, lineWidth: 3)
-                        .foregroundStyle(RSColor.amber)
+                        .foregroundStyle(RSColor.butter)
                 }
                 Text(viewModel.statusText)
                     .rsText(.caption)
@@ -75,7 +75,7 @@ struct ResultView: View {
                 processingCover(progress)
             } else if !reduceMotion {
                 // The print develops: a warm dark cover fades away.
-                CSSLinearGradient(degrees: 160, colors: [Color(hex: 0x4A3F33), Color(hex: 0x1F1B17)])
+                CSSLinearGradient(degrees: 160, colors: [Color(hex: 0x3E5247), Color(hex: 0x18231E)])
                     .opacity(developCover)
                     .allowsHitTesting(false)
             }
@@ -90,14 +90,14 @@ struct ResultView: View {
     }
 
     private func processingCover(_ progress: Double) -> some View {
-        CSSLinearGradient(degrees: 160, colors: [Color(hex: 0x3A322A), Color(hex: 0x1F1B17)])
+        CSSLinearGradient(degrees: 160, colors: [Color(hex: 0x33443B), Color(hex: 0x18231E)])
             .overlay(alignment: .bottom) {
                 Capsule()
                     .fill(RSColor.paper.opacity(0.15))
                     .frame(height: 4)
                     .overlay(alignment: .leading) {
                         GeometryReader { proxy in
-                            Capsule().fill(RSColor.amber).frame(width: proxy.size.width * progress)
+                            Capsule().fill(RSColor.butter).frame(width: proxy.size.width * progress)
                         }
                     }
                     .clipShape(Capsule())

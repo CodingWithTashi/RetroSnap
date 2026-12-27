@@ -36,6 +36,10 @@ final class MockPhotoStore: PhotoStoring {
     func setAdjustments(_ adjustments: PhotoAdjustments, for id: Photo.ID) {
         list.setAdjustments(adjustments, for: id)
     }
+
+    func develop(id: Photo.ID, adjustments: PhotoAdjustments) {
+        list.develop(id: id, adjustments: adjustments)
+    }
 }
 
 /// A camera that "sees" one still scene per lens and delivers its shots at once.
@@ -176,6 +180,32 @@ final class MockPhotoExporter: PhotoExporting {
     func exportCollage(_ collage: Collage, completion: @escaping @MainActor (URL?) -> Void) {
         completion(nil)
     }
+
+    func exportReel(_ photo: Photo, completion: @escaping @MainActor (URL?) -> Void) {
+        completion(nil)
+    }
+}
+
+/// An importer that hands back the stock photos, whatever was chosen.
+final class MockPhotoImporter: PhotoImporting {
+    private static let pictures = [1015, 1069, 1039, 237]
+    private let clock: any DateProviding
+    private var count = 0
+
+    init(clock: any DateProviding) {
+        self.clock = clock
+    }
+
+    func makeSheets(from pictures: [Data], film: CameraStyle, completion: @escaping @MainActor ([Photo]) -> Void) {
+        let sheets = pictures.map { _ in
+            count += 1
+            return Photo(
+                id: "brought-\(count)", image: .photo(Self.pictures[count % Self.pictures.count]), camera: film,
+                capturedAt: clock.now, isUndeveloped: true, isBroughtIn: true
+            )
+        }
+        completion(sheets)
+    }
 }
 
 /// The prototype's printer: always there, and every job reaches it at once.
@@ -203,6 +233,10 @@ final class MockPhotoSharer: PhotoSharing {
     }
 
     func share(_ collage: Collage) {
+        toasts.show("Share sheet opens here")
+    }
+
+    func shareReel(_ photo: Photo) {
         toasts.show("Share sheet opens here")
     }
 }
@@ -238,6 +272,23 @@ final class MockPermissionService: PermissionServicing {
     func refresh() {}
 
     func openSettings() {}
+}
+
+/// Notifications that are allowed as soon as they are asked for and never arrive.
+final class MockNotificationScheduler: NotificationScheduling {
+    private(set) var scheduled: (message: String, date: Date)?
+
+    func requestAccess(completion: @escaping @MainActor (Bool) -> Void) {
+        completion(true)
+    }
+
+    func schedule(title: String, message: String, at date: Date, calendar: Calendar) {
+        scheduled = (message, date)
+    }
+
+    func cancel() {
+        scheduled = nil
+    }
 }
 
 /// Location that is allowed as soon as it is asked for and never has a fix.
@@ -286,5 +337,11 @@ final class InMemorySettingsStore: SettingsStoring {
     var hasDeclinedPhotoLibrary = false
     var hasSeenCameraIntro = false
     var hasTakenFirstPhoto = false
+    var developsByHand = true
+    var printsMade = 0
+    var darkroomReminder = false
+    var hasOfferedReminder = false
+    var discoveries: Set<Discovery> = []
+    var notesSeen = 0
 }
 #endif

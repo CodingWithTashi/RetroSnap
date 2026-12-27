@@ -14,7 +14,9 @@ nonisolated enum LookShaders {
             color(uniforms.tint),
             color(uniforms.warm),
             .float4(uniforms.flash, uniforms.fade, uniforms.chroma, uniforms.scan),
-            .float2(uniforms.vignette, uniforms.grain)
+            .float2(uniforms.vignette, uniforms.grain),
+            .float2(uniforms.leak, uniforms.leakOpacity),
+            .float4(uniforms.solarise, uniforms.tone, uniforms.toneOpacity, 0)
         )
     }
 

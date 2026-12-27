@@ -99,11 +99,75 @@ static float rs_linearToSRGB(float v) {
     return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
 }
 
+// MARK: Light leaks
+
+// Light that got into the box while the print was made, screened over the picture.
+// leak: which one (1 a flare from the right edge, 2 a glow in the lower left corner, 3 a streak down
+// the left third), and its opacity.
+static float3 rs_lightLeak(float3 c, float2 uv, float2 leak) {
+    int kind = int(leak.x);
+    if (kind == 0 || leak.y <= 0.0) { return c; }
+    float amount = 0.0;
+    if (kind == 1) {
+        float edge = 0.62 + 0.10 * sin(uv.y * 4.0 + 0.6);
+        amount = smoothstep(edge, 1.08, uv.x);
+    } else if (kind == 2) {
+        amount = 1.0 - smoothstep(0.05, 0.85, length((uv - float2(0.0, 1.0)) * float2(1.0, 1.25)));
+    } else {
+        float centre = 0.30 + 0.07 * uv.y;
+        amount = 0.8 * (1.0 - smoothstep(0.0, 0.17, abs(uv.x - centre))) * (0.55 + 0.45 * uv.y);
+    }
+    // Red where it is thin, through orange to pale yellow where it burned in.
+    float3 light = amount * mix(float3(1.0, 0.16, 0.04), float3(1.0, 0.80, 0.42), amount);
+    return mix(c, rs_screen(c, light), leak.y);
+}
+
+// MARK: Darkroom craft
+
+// The Sabattier effect: light fell on the print while it was half developed, and the tones it reached
+// turned over. Shadows stay where they were, the mid-tones come up bright and the highlights go dark.
+static float3 rs_solarise(float3 c, float amount) {
+    if (amount <= 0.0) { return c; }
+    float3 turned = 4.0 * c * (1.0 - c);
+    // Each colour turns over at its own point, which leaves false colours. Most of that is taken out again,
+    // so the print reads as silver with a little of its colour left in it.
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    turned = mix(turned, float3(4.0 * l * (1.0 - l)), 0.72);
+    return mix(c, turned, clamp(amount, 0.0, 1.0) * 0.88);
+}
+
+// A toning bath: the picture's light and dark kept, its colour replaced by the bath's.
+// tone.x: 1 sepia, 2 selenium, 3 gold, 4 iron blue, 5 copper. tone.y: opacity.
+static float3 rs_tone(float3 c, float2 tone) {
+    int kind = int(tone.x + 0.5);
+    if (kind == 0 || tone.y <= 0.0) { return c; }
+    float3 dark = float3(0.17, 0.09, 0.03);
+    float3 light = float3(1.0, 0.94, 0.80);
+    if (kind == 2) {
+        dark = float3(0.15, 0.07, 0.13);
+        light = float3(0.97, 0.92, 0.94);
+    } else if (kind == 3) {
+        dark = float3(0.04, 0.08, 0.15);
+        light = float3(0.98, 0.96, 0.89);
+    } else if (kind == 4) {
+        dark = float3(0.02, 0.10, 0.30);
+        light = float3(0.86, 0.94, 1.0);
+    } else if (kind == 5) {
+        dark = float3(0.27, 0.07, 0.04);
+        light = float3(1.0, 0.90, 0.83);
+    }
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    // A little of an S curve, so a toned print keeps its blacks.
+    l = mix(l, l * l * (3.0 - 2.0 * l), 0.35);
+    return mix(c, mix(dark, light, l), tone.y);
+}
+
 // MARK: Look layers
 
 // p: the point inside the photo box, from its top-left corner. size: the box. tint/warm: rgb + opacity.
 // fx: flash, fade, chroma, scanline opacities. fx2: vignette, grain opacities.
-static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 warm, float4 fx, float2 fx2) {
+// leak: which light leak and its opacity. craft: solarising, then the toning bath and its opacity.
+static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak, float4 craft) {
     float2 uv = p / size;
 
     // Tint, overlay.
@@ -127,6 +191,8 @@ static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 w
         c = mix(c, rs_screen(c, float3(0.0, 0.8627451, 0.82352941)), right * fx.z);
     }
 
+    c = rs_solarise(c, craft.x);
+
     // Scanlines: 1pt dark, 2pt clear, counted from the bottom edge.
     {
         float row = fmod(size.y - p.y, 3.0);
@@ -139,6 +205,9 @@ static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 w
         float a = 0.9 * clamp((t - 0.48) / 0.52, 0.0, 1.0);
         c = mix(c, float3(0.07843137, 0.03921569, 0.0), a * fx2.x);
     }
+
+    c = rs_tone(c, craft.yz);
+    c = rs_lightLeak(c, uv, leak);
 
     // Warmth slider, soft-light.
     c = mix(c, rs_softLight(c, warm.rgb), warm.a);
@@ -174,11 +243,11 @@ static float3 rs_adjust(float3 c, float brightness, float contrast) {
 
 // bounds: the photo box.
 [[ stitchable ]] half4 rsOverlays(float2 position, half4 color, float4 bounds,
-                                  float4 tint, float4 warm, float4 fx, float2 fx2) {
+                                  float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak, float4 craft) {
     if (color.a <= 0.0h) { return color; }
     float alpha = float(color.a);
     float2 size = max(bounds.zw, float2(1.0));
-    float3 c = rs_overlays(float3(color.rgb) / alpha, position - bounds.xy, size, tint, warm, fx, fx2);
+    float3 c = rs_overlays(float3(color.rgb) / alpha, position - bounds.xy, size, tint, warm, fx, fx2, leak, craft);
     return half4(half3(c * alpha), color.a);
 }
 
@@ -201,12 +270,12 @@ static float3 rs_adjust(float3 c, float brightness, float contrast) {
 // size: the photo box in points. scale: pixels per point, so grain, scanlines and gradients keep the
 // size they have on screen. Core Image counts rows from the bottom; the look counts them from the top.
 [[ stitchable ]] float4 rsOverlaysKernel(coreimage::sample_t color, float2 size, float scale,
-                                         float4 tint, float4 warm, float4 fx, float2 fx2,
+                                         float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak, float4 craft,
                                          coreimage::destination destination) {
     if (color.a <= 0.0) { return color; }
     float2 pixel = destination.coord();
     float2 p = float2(pixel.x / scale, size.y - pixel.y / scale);
-    float3 c = rs_overlays(color.rgb / color.a, p, size, tint, warm, fx, fx2);
+    float3 c = rs_overlays(color.rgb / color.a, p, size, tint, warm, fx, fx2, leak, craft);
     return float4(c * color.a, color.a);
 }
 

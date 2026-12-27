@@ -282,6 +282,38 @@ final class PhotoExporter: PhotoExporting {
         }
     }
 
+    // MARK: The film of a print developing
+
+    func exportReel(_ photo: Photo, completion: @escaping @MainActor (URL?) -> Void) {
+        Task {
+            completion(await reelFile(for: photo))
+        }
+    }
+
+    /// A short film of the print coming up in the tray, as a movie in the temporary folder.
+    /// Nil for a clip, or when the photo's original cannot be read.
+    func reelFile(for photo: Photo) async -> URL? {
+        guard !photo.isVideo, let renderer, let original = await original(of: photo.image) else { return nil }
+        let model = LookRenderModel(camera: photo.camera, adjustments: photo.adjustments, framed: true, stampEnabled: true)
+        let small = DevelopingReel.shrunk(original)
+        let layout = BakeLayout(source: small.extent.size, isFramed: model.isFramed)
+        let stamp = stampImage(dayLabeler.stamp(for: photo.capturedAt), kind: model.stamp, layout: layout)
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RetroSnap developing \(Self.fileDate.string(from: photo.capturedAt)).mp4")
+        do {
+            try await DevelopingReel.write(
+                small, model: model, layout: layout, stamp: stamp,
+                caption: DevelopingReel.caption(film: photo.isCollage ? "Collage" : photo.camera.name),
+                to: file, with: renderer
+            )
+            return file
+        } catch {
+            Self.log.error("The film of a print could not be made: \(error.localizedDescription)")
+            try? FileManager.default.removeItem(at: file)
+            return nil
+        }
+    }
+
     /// The untouched picture, upright.
     private func original(of image: PhotoImage) async -> CIImage? {
         switch image {

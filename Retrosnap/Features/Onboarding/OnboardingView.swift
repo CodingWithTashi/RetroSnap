@@ -4,15 +4,15 @@ import SwiftUI
 struct OnboardingView: View {
     let step: OnboardingStep
     let viewModel: OnboardingViewModel
-    let stamp: PhotoStampText
+    let welcome: WelcomeViewModel
 
     var body: some View {
         ZStack {
             switch step {
             case .welcome:
-                WelcomeView(stamp: stamp, onContinue: viewModel.continueTapped)
+                WelcomeView(viewModel: welcome, onContinue: viewModel.continueTapped)
             case .howItWorks:
-                HowItWorksView(stamp: stamp, onContinue: viewModel.continueTapped)
+                HowItWorksView(onContinue: viewModel.continueTapped)
             case .cameraPermission, .photosPermission:
                 PermissionView(
                     content: viewModel.permission(for: step),
@@ -26,22 +26,35 @@ struct OnboardingView: View {
     }
 }
 
+/// The first screen is the darkroom itself: a blank sheet in the tray, to be developed with a finger
+/// before anything has been explained.
 struct WelcomeView: View {
-    let stamp: PhotoStampText
+    let viewModel: WelcomeViewModel
     let onContinue: () -> Void
+    @GestureState private var isHolding = false
     @Environment(\.designLayout) private var layout
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack(alignment: .top) {
-            RSColor.ink
-            PhotoLookView(image: .sample(.welcomeHero), camera: .film, stamp: stamp, stampBottom: 0.22)
-                .frame(height: 560)
-                .overlay(alignment: .bottom) {
-                    LinearGradient(colors: [RSColor.ink(0), RSColor.ink], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 220)
-                }
-                .accessibilityHidden(true)
+        let isLit = viewModel.isLit
+        ZStack {
+            Color(hex: 0x120403)
+            RSColor.ink.opacity(isLit ? 1 : 0)
+            RadialGradient(
+                colors: [RSColor.safelight.opacity(0.5), RSColor.safelight.opacity(0)],
+                center: UnitPoint(x: 0.5, y: 0.02), startRadius: 0, endRadius: layout.size.height * 0.62
+            )
+            .opacity(isLit ? 0.12 : 1)
+
             VStack(spacing: 0) {
+                tray
+                    .padding(.top, layout.top(96))
+                Text(viewModel.hint)
+                    .rsText(.labelSmall)
+                    .foregroundStyle(RSColor.butter)
+                    .padding(.top, 26)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 12)
                 HStack(spacing: 10) {
                     LogoMark()
                     Text("RetroSnap")
@@ -51,56 +64,90 @@ struct WelcomeView: View {
                 .frame(height: 34)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                Text("Vintage photos, straight from the\ncamera. No editing needed.")
+                Text("Take the photo. Then develop it\nyourself, under the red light.")
                     .rsText(.body.lineHeight(1.4).multiline())
                     .foregroundStyle(RSColor.secondaryText)
                     .multilineTextAlignment(.center)
                     .padding(.top, 14)
-                Spacer(minLength: 0)
+                Spacer(minLength: 12)
                 PrimaryButton(title: "Continue", action: onContinue)
             }
             .padding(.horizontal, 32)
-            .padding(.top, 520)
             .padding(.bottom, layout.bottom(44))
         }
         .ignoresSafeArea()
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.7), value: isLit)
+        .onChange(of: isHolding) { _, isHolding in
+            viewModel.holding(isHolding)
+        }
+        .onDisappear(perform: viewModel.disappeared)
+    }
+
+    private var tray: some View {
+        // The sheet keeps its 3:4 shape and leaves room for the words on a small phone.
+        let height = min(340, layout.size.height * 0.4)
+        let sheet = CGSize(width: height * 3 / 4, height: height)
+        return DeveloperTray(sheet: sheet, isLit: viewModel.isLit) {
+            ZStack {
+                RSColor.printPaper
+                PhotoLookView(image: .sample(.welcomeHero), camera: .film, adjustments: viewModel.adjustments)
+                    .opacity(viewModel.emergence)
+                    .padding(10)
+            }
+            .frame(width: sheet.width, height: sheet.height)
+            .compositingGroup()
+            .safelit(!viewModel.isLit)
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .shadow(color: .black.opacity(0.5), radius: viewModel.isLit ? 22 : 4, y: viewModel.isLit ? 16 : 2)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($isHolding) { _, isHolding, _ in
+                        isHolding = true
+                    }
+            )
+            .accessibilityElement()
+            .accessibilityLabel(viewModel.accessibilityLabel)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, viewModel.developWithoutHolding)
+        }
+        .frame(height: sheet.height + 40)
     }
 }
 
-/// The amber lens mark beside the wordmark.
+/// The red-lamp mark beside the wordmark.
 struct LogoMark: View {
     var body: some View {
-        Circle()
-            .fill(RSColor.amber)
-            .frame(width: 30, height: 30)
+        RoundedRectangle(cornerRadius: 3)
+            .fill(RSColor.printPaper)
+            .frame(width: 25, height: 31)
             .overlay {
-                Circle().fill(RSColor.ink(0.25)).frame(width: 18, height: 18)
-                Circle().fill(RSColor.ink).frame(width: 12, height: 12)
+                Circle().fill(RSColor.safelight).frame(width: 15, height: 15).offset(y: -3)
             }
+            .rotationEffect(.degrees(-7))
             .accessibilityHidden(true)
     }
 }
 
 struct HowItWorksView: View {
-    let stamp: PhotoStampText
     let onContinue: () -> Void
     @Environment(\.designLayout) private var layout
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Three taps to a").rsText(.title.lineHeight(1.15).tracking(-0.01))
-                Text("vintage photo").rsText(.title.lineHeight(1.15).tracking(-0.01))
+                Text("Every print is").rsText(.title.lineHeight(1.15).tracking(-0.01))
+                Text("made by hand").rsText(.title.lineHeight(1.15).tracking(-0.01))
             }
             .foregroundStyle(RSColor.paper)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
 
             VStack(spacing: 14) {
-                StepCard(number: 1, title: "Choose a camera", detail: "Five looks. One tap to switch.") {
+                StepCard(number: 1, title: "Choose a camera", detail: "Six to start with, five more to earn.") {
                     cameraGrid
                 }
-                StepCard(number: 2, title: "Take a photo", detail: "What you see is what you get.") {
+                StepCard(number: 2, title: "Take a photo", detail: "It waits in your darkroom as a blank sheet.") {
                     Image(SampleImage.tile(1016).full)
                         .resizable()
                         .scaledToFill()
@@ -110,12 +157,13 @@ struct HowItWorksView: View {
                                 .fill(RSColor.paper)
                                 .frame(width: 22, height: 22)
                                 .frame(width: 34, height: 34)
-                                .overlay { Circle().strokeBorder(RSColor.amber, lineWidth: 3) }
+                                .overlay { Circle().strokeBorder(RSColor.butter, lineWidth: 3) }
                                 .padding(.bottom, 10)
                         }
                 }
-                StepCard(number: 3, title: "Get the vintage look", detail: "Saved to Photos automatically.") {
-                    PhotoLookView(image: .sample(.tile(1016)), camera: .film, stamp: stamp)
+                StepCard(number: 3, title: "Develop it", detail: "Hold it in the tray. Lift it when you like it.") {
+                    PhotoLookView(image: .sample(.tile(1016)), camera: .nocturne)
+                        .colorMultiply(RSColor.safelitPaper)
                 }
             }
             .padding(.top, 28)
@@ -165,13 +213,14 @@ private struct StepCard<Thumbnail: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Step \(number)")
                     .rsText(.text(13, .semibold))
-                    .foregroundStyle(RSColor.amber)
+                    .foregroundStyle(RSColor.butter)
                 Text(title)
                     .rsText(.label)
                     .foregroundStyle(RSColor.paper)
                 Text(detail)
                     .rsText(.caption.lineHeight(1.35).multiline())
                     .foregroundStyle(RSColor.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -221,18 +270,18 @@ struct PermissionView: View {
     private var iconDisc: some View {
         Circle()
             .fill(RadialGradient(
-                colors: [Color(hex: 0x2C2722), RSColor.surface],
+                colors: [Color(hex: 0x2A3A32), RSColor.surface],
                 center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: 103.1
             ))
             .frame(width: 132, height: 132)
             .background {
-                // box-shadow: 0 0 0 10px amber 8%, 0 0 0 22px amber 4%
-                Circle().fill(RSColor.amber.opacity(0.04)).padding(-22)
-                Circle().fill(RSColor.amber.opacity(0.08)).padding(-10)
+                // box-shadow: 0 0 0 10px butter 8%, 0 0 0 22px butter 4%
+                Circle().fill(RSColor.butter.opacity(0.04)).padding(-22)
+                Circle().fill(RSColor.butter.opacity(0.08)).padding(-10)
             }
             .overlay {
                 RSIconView(content.icon, size: 56, lineWidth: 1.6)
-                    .foregroundStyle(RSColor.amber)
+                    .foregroundStyle(RSColor.butter)
             }
             .accessibilityHidden(true)
     }

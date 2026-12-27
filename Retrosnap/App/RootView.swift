@@ -12,7 +12,7 @@ struct RootView: View {
                 RSColor.ink.ignoresSafeArea()
                 switch app.router.root {
                 case .onboarding(let step):
-                    OnboardingView(step: step, viewModel: app.onboarding, stamp: app.dayLabeler.stamp(for: app.services.clock.now))
+                    OnboardingView(step: step, viewModel: app.onboarding, welcome: app.welcome)
                 case .camera:
                     NavigationStack(path: $router.path) {
                         // The viewfinder's stamp shows the time, so it is redrawn as the minute turns.
@@ -37,8 +37,14 @@ struct RootView: View {
             .animation(.easeInOut(duration: 0.3), value: app.router.root)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            switch phase {
+            case .active:
                 app.cameraViewModel.becameActive()
+                app.darkroomReminder.appOpened()
+            case .background:
+                app.darkroomReminder.appLeft()
+            default:
+                break
             }
         }
         .environment(\.photoImageLoader, app.services.imageLoader)
@@ -52,6 +58,8 @@ struct RootView: View {
         switch route {
         case .result(let id):
             ResultView(viewModel: app.makeResultViewModel(photoID: id))
+        case .darkroom(let id):
+            DarkroomView(viewModel: app.makeDarkroomViewModel(photoID: id))
         case .gallery:
             GalleryView(viewModel: app.makeGalleryViewModel())
         case .viewer(let id):
@@ -64,6 +72,8 @@ struct RootView: View {
             CollageView(viewModel: app.makeCollageViewModel(seedID: seed))
         case .settings:
             SettingsView(viewModel: app.makeSettingsViewModel())
+        case .notebook:
+            NotebookView(viewModel: app.makeNotebookViewModel())
         case .cameraCarousel:
             CameraCarouselView(
                 viewModel: app.cameraViewModel, stamp: app.dayLabeler.stamp(for: app.services.clock.now),

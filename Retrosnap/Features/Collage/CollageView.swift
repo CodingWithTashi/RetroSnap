@@ -84,7 +84,7 @@ struct CollageView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 18.5)
-                                    .strokeBorder(RSColor.amber, lineWidth: 2.5)
+                                    .strokeBorder(RSColor.butter, lineWidth: 2.5)
                                     .padding(-2.5)
                                     .opacity(isSelected ? 1 : 0)
                             }
@@ -122,15 +122,15 @@ struct CollageView: View {
                             }
                             .overlay {
                                 RoundedRectangle(cornerRadius: 4)
-                                    .strokeBorder(RSColor.amber, lineWidth: 3)
+                                    .strokeBorder(RSColor.butter, lineWidth: 3)
                                     .opacity(number == nil ? 0 : 1)
                             }
                             .overlay(alignment: .topTrailing) {
                                 Text(number.map(String.init) ?? "")
-                                    .font(.system(size: 13, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(RSColor.onAmber)
+                                    .font(.system(size: 13, weight: .heavy, design: .serif))
+                                    .foregroundStyle(RSColor.onButter)
                                     .frame(width: 24, height: 24)
-                                    .background(number == nil ? RSColor.ink(0.3) : RSColor.amber, in: Circle())
+                                    .background(number == nil ? RSColor.ink(0.3) : RSColor.butter, in: Circle())
                                     .overlay { Circle().strokeBorder(RSColor.paper, lineWidth: 2) }
                                     .padding(6)
                             }
@@ -164,7 +164,7 @@ struct CollageView: View {
                     }
                     .overlay {
                         Rectangle()
-                            .strokeBorder(RSColor.amber, lineWidth: 3)
+                            .strokeBorder(RSColor.butter, lineWidth: 3)
                             .opacity(viewModel.swapSelection == index ? 1 : 0)
                     }
                     .contentShape(Rectangle())

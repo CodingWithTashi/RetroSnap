@@ -20,10 +20,10 @@ struct EditView: View {
                     Button(action: viewModel.doneTapped) {
                         Text("Done")
                             .rsText(.labelSmall)
-                            .foregroundStyle(RSColor.onAmber)
+                            .foregroundStyle(RSColor.onButter)
                             .padding(.horizontal, 16)
                             .frame(height: 36)
-                            .background(RSColor.amber, in: Capsule())
+                            .background(RSColor.butter, in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(PressScaleStyle())

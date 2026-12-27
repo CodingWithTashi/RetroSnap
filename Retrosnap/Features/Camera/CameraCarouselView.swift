@@ -44,6 +44,7 @@ struct CameraCarouselView: View {
 
     private func card(_ camera: CameraStyle) -> some View {
         let isSelected = camera == viewModel.style
+        let lockedText = viewModel.lockedText(for: camera)
         return Button {
             viewModel.pickFromCarousel(camera)
         } label: {
@@ -56,7 +57,7 @@ struct CameraCarouselView: View {
                         .rsText(.title.lineHeight(1).tracking(-0.01))
                         .foregroundStyle(RSColor.paper)
                     Spacer(minLength: 0)
-                    Text(camera.badge)
+                    Text(lockedText ?? camera.badge)
                         .rsText(.chip)
                         .foregroundStyle(RSColor.onAccent)
                         .padding(.horizontal, 10)
@@ -80,14 +81,14 @@ struct CameraCarouselView: View {
             .background(Color(hex: camera.cardTintHex), in: RoundedRectangle(cornerRadius: 28))
             .overlay {
                 RoundedRectangle(cornerRadius: 30.5)
-                    .strokeBorder(RSColor.amber, lineWidth: 2.5)
+                    .strokeBorder(RSColor.butter, lineWidth: 2.5)
                     .padding(-2.5)
                     .opacity(isSelected ? 1 : 0)
             }
             .contentShape(RoundedRectangle(cornerRadius: 28))
         }
         .buttonStyle(PressScaleStyle(scale: 0.98))
-        .accessibilityLabel("\(camera.name). \(camera.summary)\(isSelected ? " Selected." : "")")
+        .accessibilityLabel("\(camera.name). \(camera.summary)\(lockedText.map { " \($0) to use it." } ?? "")\(isSelected ? " Selected." : "")")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

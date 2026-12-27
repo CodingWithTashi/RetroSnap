@@ -38,7 +38,7 @@ struct DesignCatalogView: View {
                         swatch("Raised", RSColor.raised)
                         swatch("Paper", RSColor.paper)
                         swatch("Secondary", RSColor.secondaryText)
-                        swatch("Amber", RSColor.amber)
+                        swatch("Amber", RSColor.butter)
                         swatch("Record", RSColor.record)
                         swatch("Destructive", RSColor.destructive)
                     }
@@ -95,7 +95,7 @@ struct DesignCatalogView: View {
                                     Text(camera.name).rsText(.label)
                                     Spacer()
                                     Text(camera.badge)
-                                        .rsText(.rounded(12, .bold))
+                                        .rsText(.display(12, .bold))
                                         .foregroundStyle(RSColor.onAccent)
                                         .padding(.horizontal, 9)
                                         .frame(height: 24)

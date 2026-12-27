@@ -16,4 +16,18 @@ protocol PhotoStoring: AnyObject {
     @discardableResult func delete(id: Photo.ID) -> DeletedPhoto?
     func restore(_ deleted: DeletedPhoto)
     func setAdjustments(_ adjustments: PhotoAdjustments, for id: Photo.ID)
+    /// Turns an exposed sheet into a print with these settings.
+    func develop(id: Photo.ID, adjustments: PhotoAdjustments)
+}
+
+extension PhotoStoring {
+    /// The finished prints and clips, newest first: everything the gallery shows.
+    var prints: [Photo] {
+        photos.filter { !$0.isUndeveloped }
+    }
+
+    /// The sheets waiting in the darkroom, in the order they were shot.
+    var waitingSheets: [Photo] {
+        photos.filter(\.isUndeveloped).reversed()
+    }
 }

@@ -148,7 +148,7 @@ struct OnboardingViewModelTests {
 
         let photos = viewModel.permission(for: .photosPermission)
         #expect(photos.title == "Save to your photos")
-        #expect(photos.message == "Every shot is saved to your photo\nlibrary automatically. Nothing\nis ever uploaded.")
+        #expect(photos.message == "Every print is saved to your photo\nlibrary automatically. Nothing\nis ever uploaded.")
         #expect(photos.actionTitle == "Allow Photos")
         #expect(photos.icon == .photos)
     }

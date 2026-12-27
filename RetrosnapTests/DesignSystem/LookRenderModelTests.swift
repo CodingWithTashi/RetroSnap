@@ -13,6 +13,28 @@ struct LookRenderModelTests {
         LookRenderModel(camera: camera, adjustments: adjustments, framed: framed, stampEnabled: stamp)
     }
 
+    @Test func darkroomCraftFadesWithTheEffect() {
+        var crafted = PhotoAdjustments(intensity: 50, grain: 0)
+        crafted.solarise = 80
+        crafted.tone = .sepia
+        crafted.burns = [Burn(x: 0.5, y: 0.5, amount: 1)]
+        let m = model(.film, crafted)
+        #expect(isClose(m.solarise, 0.4))
+        #expect(isClose(m.toneOpacity, LookRenderModel.toneStrength / 2))
+        #expect(isClose(m.burnOpacity, 0.5))
+        #expect(m.tone == .sepia)
+        #expect(m.burns == crafted.burns)
+
+        let uniforms = LookUniforms(m)
+        #expect(isClose(uniforms.solarise, 0.4))
+        #expect(uniforms.tone == 1)
+        #expect(isClose(uniforms.toneOpacity, 0.46))
+
+        let plain = model(.film)
+        #expect(plain.solarise == 0 && plain.toneOpacity == 0 && plain.burnOpacity == 0)
+        #expect(LookUniforms(plain).tone == 0)
+    }
+
     @Test func filmAtFullEffectUsesTheTableValues() {
         let m = model(.film)
         #expect(isClose(m.lookOpacity, 1))

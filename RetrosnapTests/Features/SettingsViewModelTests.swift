@@ -28,6 +28,7 @@ struct SettingsViewModelTests {
             saver: PhotosSaver(
                 exporter: world.exporter, permissions: permissions, settings: world.settings, toasts: world.toasts
             ),
+            reminder: world.reminder,
             links: links ?? AppLinks(privacyPolicy: privacy, support: help),
             openLink: { [opened] url, completion in
                 opened.urls.append(url)
@@ -40,6 +41,7 @@ struct SettingsViewModelTests {
     @Test func rowsAreGroupedAsInTheDesign() {
         let groups = make().groups
         #expect(groups.map { $0.map(\.label) } == [
+            ["Develop by hand", "Darkroom reminder"],
             ["Save to Photos", "Location on photos", "Video quality"],
             ["Shutter sound", "Haptics"],
             ["Storage"],

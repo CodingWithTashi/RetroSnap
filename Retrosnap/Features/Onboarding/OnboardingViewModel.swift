@@ -35,7 +35,7 @@ final class OnboardingViewModel {
         router.advanceOnboarding()
     }
 
-    /// The amber button on a permission screen.
+    /// The butter button on a permission screen.
     func allowTapped() {
         guard !isAsking else { return }
         switch step {
@@ -74,7 +74,7 @@ final class OnboardingViewModel {
             PermissionContent(
                 icon: .photos,
                 title: "Save to your photos",
-                message: "Every shot is saved to your photo\nlibrary automatically. Nothing\nis ever uploaded.",
+                message: "Every print is saved to your photo\nlibrary automatically. Nothing\nis ever uploaded.",
                 actionTitle: "Allow Photos",
                 offersNotNow: true
             )

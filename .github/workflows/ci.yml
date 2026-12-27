@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        # The UI tests are slow on GitHub's machines, so they are spread over a few.
+        include:
+          - name: Unit tests
+            only: RetrosnapTests
+          - name: UI tests, first photo
+            only: RetrosnapUITests/RetrosnapUITests/testFirstPhotoThenSecondPhotoStaysInTheCamera
+          - name: UI tests, everything else
+            only: RetrosnapUITests
+            skip: RetrosnapUITests/RetrosnapUITests/testFirstPhotoThenSecondPhotoStaysInTheCamera
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pick a simulator
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              if "iOS-26" not in runtime: continue
+              version = [int(n) for n in runtime.split("iOS-")[1].split("-")]
+              found += [(version, d["name"], d["udid"]) for d in devices if d["name"].startswith("iPhone 17")]
+          print(max(found)[2])')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+      - name: Build and run the tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project Retrosnap.xcodeproj -scheme Retrosnap \
+            -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
+            "-only-testing:${{ matrix.only }}" ${{ matrix.skip && format('-skip-testing:{0}', matrix.skip) }} \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 240 CODE_SIGNING_ALLOWED=NO > build.log 2>&1
+      - name: Say what failed
+        if: failure()
+        run: |
+          # One annotation holds it all, so it can be read on the pull request without opening the log.
+          grep -E "error:|✘|Fatal error|Testing failed|BUILD FAILED|^Test Case .*(passed|failed)" build.log | sort -u | cut -c1-400 | head -60 > failures.txt || true
+          [ -s failures.txt ] || tail -30 build.log > failures.txt
+          cat failures.txt
+          python3 -c 'print("::error title=Tests::" + open("failures.txt").read().replace("%", "%25").replace("\n", "%0A"))'
+      - name: Screenshots
+        if: always() && matrix.only == 'RetrosnapTests'
+        run: .github/scripts/screenshots.sh "$UDID" build/Build/Products/Debug-iphonesimulator/Retrosnap.app
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: results-${{ strategy.job-index }}
+          path: |
+            build.log
+            docs/screenshots

@@ -34,6 +34,40 @@ struct GalleryViewModelTests {
         #expect(vm.sections.map(\.title) == ["Yesterday", "October 4"])
     }
 
+    @Test func aDayHangsThreePrintsToALine() {
+        let vm = make(TestWorld(path: [.gallery]))
+        #expect(vm.sections[0].lines.map { $0.photos.map(\.id) } == [["s1", "s2", "s3"], ["s4"]])
+        #expect(vm.sections[1].lines.map(\.photos.count) == [3, 2])
+        #expect(vm.sections[1].lines.map(\.id) == ["s5", "s8"])
+    }
+
+    @Test func aPrintHangsTheSameWayEveryTime() {
+        let tilts = (1...13).map { DryingLine.tilt(for: "s\($0)") }
+        #expect(tilts == (1...13).map { DryingLine.tilt(for: "s\($0)") })
+        #expect(tilts.allSatisfy { abs($0) <= DryingLine.sway })
+        // They do not all hang alike.
+        #expect(Set(tilts.map { ($0 * 10).rounded() }).count > 4)
+    }
+
+    @Test func sheetsStillToDevelopAreSaidOnTheWayToTheDarkroom() {
+        let world = TestWorld(path: [.gallery])
+        let vm = make(world)
+        #expect(vm.waitingText == nil)
+
+        var sheet = world.photo("sheet1")
+        sheet.isUndeveloped = true
+        world.photos.add(sheet)
+        #expect(vm.waitingText == "1 sheet is waiting in the darkroom")
+        var other = world.photo("sheet2")
+        other.isUndeveloped = true
+        world.photos.add(other)
+        #expect(vm.waitingText == "2 sheets are waiting in the darkroom")
+        #expect(vm.sections[0].countText == "4")
+
+        vm.darkroomTapped()
+        #expect(world.router.path == [.gallery, .darkroom(nil)])
+    }
+
     @Test func cameraPillIsQuietWhenThereArePhotos() {
         let vm = make(TestWorld(path: [.gallery]))
         #expect(vm.actionTitle == "Camera")

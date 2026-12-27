@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// A text style from the design: SF Pro for UI, SF Pro Rounded for names and buttons.
+/// A text style from the design: SF Pro for UI, the New York serif for names and buttons.
 /// Sizes equal the matching Dynamic Type text style at the default setting and scale with it.
 nonisolated struct RSTextStyle: Sendable {
     var size: CGFloat
@@ -14,8 +14,8 @@ nonisolated struct RSTextStyle: Sendable {
     var isMultiline = false
     var monospacedDigits = false
 
-    static func rounded(_ size: CGFloat, _ weight: Font.Weight = .bold) -> RSTextStyle {
-        RSTextStyle(size: size, weight: weight, design: .rounded)
+    static func display(_ size: CGFloat, _ weight: Font.Weight = .bold) -> RSTextStyle {
+        RSTextStyle(size: size, weight: weight, design: .serif)
     }
 
     static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> RSTextStyle {
@@ -48,12 +48,12 @@ nonisolated struct RSTextStyle: Sendable {
     }
 
     // Named styles from the design system board.
-    static let wordmark = rounded(34, .heavy).lineHeight(1).tracking(-0.02)
-    static let title = rounded(28, .heavy)
-    static let heading = rounded(22, .heavy)
-    static let label = rounded(17, .bold)
-    static let labelSmall = rounded(15, .bold)
-    static let chip = rounded(13, .bold)
+    static let wordmark = display(34, .heavy).lineHeight(1).tracking(-0.02)
+    static let title = display(28, .heavy)
+    static let heading = display(22, .heavy)
+    static let label = display(17, .bold)
+    static let labelSmall = display(15, .bold)
+    static let chip = display(13, .bold)
     static let body = text(17)
     static let bodySmall = text(15)
     static let caption = text(13)
@@ -115,6 +115,11 @@ extension View {
 }
 
 enum RSFont {
+    /// Lettering engraved on the camera body and printed on film boxes. Futura ships with iOS.
+    static func engraved(_ size: CGFloat) -> Font {
+        .custom("Futura-Medium", fixedSize: size)
+    }
+
     /// VT323, the date-stamp motif. Never used for UI text.
     static func stamp(_ size: CGFloat) -> Font {
         .custom("VT323-Regular", fixedSize: size)

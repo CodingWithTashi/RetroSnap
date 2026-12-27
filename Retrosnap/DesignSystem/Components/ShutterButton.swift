@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The hero: an 84pt amber ring around a cream button that becomes record, then stop.
+/// The hero: an 84pt green ring around a butter-yellow button that becomes record, then stop.
 struct ShutterButton: View {
     let appearance: ShutterAppearance
     /// Held slightly pressed, as on the capture board.
@@ -33,7 +33,7 @@ struct ShutterButton: View {
                 .animation(RSMotion.shutterMorph, value: appearance)
                 .frame(width: 84, height: 84)
                 .background(.black.opacity(0.12), in: Circle())
-                .overlay { Circle().strokeBorder(RSColor.amber, lineWidth: 4) }
+                .overlay { Circle().strokeBorder(RSColor.leather, lineWidth: 5) }
                 .contentShape(Circle())
         }
         .buttonStyle(PressScaleStyle(scale: 0.92, onPress: onPress))
@@ -43,14 +43,14 @@ struct ShutterButton: View {
 
     private var innerFill: AnyShapeStyle {
         if appearance == .photo {
-            // radial-gradient(circle at 38% 30%, #FFFDF8, #EEE6D9 55%, #CDBFAA), sized to the farthest corner,
+            // radial-gradient(circle at 38% 30%, #FFF3C9, #F1D48A 55%, #B9934A), sized to the farthest corner,
             // with the top light and pressed-in bottom shadow from the design.
             AnyShapeStyle(
                 RadialGradient(
                     stops: [
-                        .init(color: Color(hex: 0xFFFDF8), location: 0),
-                        .init(color: Color(hex: 0xEEE6D9), location: 0.55),
-                        .init(color: Color(hex: 0xCDBFAA), location: 1),
+                        .init(color: Color(hex: 0xFFF3C9), location: 0),
+                        .init(color: Color(hex: 0xF1D48A), location: 0.55),
+                        .init(color: Color(hex: 0xB9934A), location: 1),
                     ],
                     center: UnitPoint(x: 0.38, y: 0.30),
                     startRadius: 0,

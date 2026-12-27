@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The home screen: a full-bleed viewfinder with the look applied live, and five controls around the shutter.
+/// The home screen: the back of a camera, with the look applied live in its 3:4 window.
 struct CameraView: View {
     let viewModel: CameraViewModel
     let stamp: PhotoStampText
@@ -16,6 +16,10 @@ struct CameraView: View {
     /// The touch on the viewfinder became a pinch, so the fingers lifting is neither a tap nor a swipe.
     @State private var touchWasPinch = false
 
+    private var bodyLayout: CameraBodyLayout {
+        CameraBodyLayout(layout)
+    }
+
     var body: some View {
         GlassContainer {
             backdrop
@@ -24,7 +28,13 @@ struct CameraView: View {
         }
         .overlay {
             if !reduceMotion {
-                CaptureEffects(shutterCount: viewModel.shutterCount, mode: viewModel.mode, scene: viewModel.scene)
+                CaptureEffects(
+                    shutterCount: viewModel.shutterCount, mode: viewModel.mode, scene: viewModel.scene,
+                    window: bodyLayout.window,
+                    landing: viewModel.sendsToDarkroom
+                        ? CGRect(x: 24, y: layout.size.height - layout.bottom(184), width: 32, height: 32)
+                        : CGRect(x: 30, y: layout.size.height - layout.bottom(110), width: 56, height: 56)
+                )
                     .environment(\.liveFrames, shotFrames)
             }
         }
@@ -47,23 +57,12 @@ struct CameraView: View {
     // MARK: Backdrop (everything the glass controls blur)
 
     private var backdrop: some View {
-        ZStack {
-            Color.black
-            if viewModel.block == nil {
-                // The picture fades in with the camera's first frame, and goes out of focus while the camera
-                // changes lens or mode, so neither arrives as a jump.
-                viewfinder
-                    .blur(radius: viewModel.isViewfinderSettling ? 18 : 0, opaque: true)
-                    .opacity(viewfinderFrames?.hasFrame == false ? 0 : 1)
-                    .animation(RSMotion.crossFade, value: viewModel.isViewfinderSettling)
-                    .animation(RSMotion.crossFade, value: viewfinderFrames?.hasFrame)
-            } else {
-                BlockedBackdrop()
-            }
-            if viewModel.isPosed {
-                Color.white.opacity(0.55)
-            }
-            scrims
+        ZStack(alignment: .topLeading) {
+            CameraBody(layout: bodyLayout, nameplate: "RETROSNAP", counter: viewModel.counterText)
+            window
+                .frame(width: bodyLayout.window.width, height: bodyLayout.window.height)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .offset(x: bodyLayout.window.minX, y: bodyLayout.window.minY)
         }
         .contentShape(Rectangle())
         .gesture(
@@ -98,10 +97,30 @@ struct CameraView: View {
         }
     }
 
+    private var window: some View {
+        ZStack {
+            Color.black
+            if viewModel.block == nil {
+                // The picture fades in with the camera's first frame, and goes out of focus while the camera
+                // changes lens or mode, so neither arrives as a jump.
+                viewfinder
+                    .blur(radius: viewModel.isViewfinderSettling ? 18 : 0, opaque: true)
+                    .opacity(viewfinderFrames?.hasFrame == false ? 0 : 1)
+                    .animation(RSMotion.crossFade, value: viewModel.isViewfinderSettling)
+                    .animation(RSMotion.crossFade, value: viewfinderFrames?.hasFrame)
+            } else {
+                BlockedBackdrop()
+            }
+            if viewModel.isPosed {
+                Color.white.opacity(0.55)
+            }
+        }
+    }
+
     private var viewfinder: some View {
         ZStack {
             PhotoLookView(
-                image: viewModel.scene, camera: viewModel.style, stamp: stamp, stampBottom: 0.27, stampTop: 0.17,
+                image: viewModel.scene, camera: viewModel.style, stamp: stamp,
                 magnification: viewModel.sceneMagnification
             )
             .id(viewModel.style)
@@ -111,25 +130,14 @@ struct CameraView: View {
             GeometryReader { proxy in
                 let bar = max(0, (proxy.size.height - proxy.size.width) / 2)
                 VStack(spacing: 0) {
-                    Color(hex: 0x0A0908, opacity: 0.72).frame(height: bar)
+                    Color(hex: 0x080C0A, opacity: 0.72).frame(height: bar)
                     Spacer(minLength: 0)
-                    Color(hex: 0x0A0908, opacity: 0.72).frame(height: bar)
+                    Color(hex: 0x080C0A, opacity: 0.72).frame(height: bar)
                 }
             }
             .opacity(viewModel.style == .instant ? 1 : 0)
         }
         .animation(RSMotion.crossFade, value: viewModel.style)
-    }
-
-    private var scrims: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 150)
-            Spacer(minLength: 0)
-            LinearGradient(colors: [.black.opacity(0), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 330)
-        }
-        .allowsHitTesting(false)
     }
 
     // MARK: Controls
@@ -141,7 +149,7 @@ struct CameraView: View {
             }
             if viewModel.countdown > 0 {
                 Text("\(viewModel.countdown)")
-                    .font(.system(size: 120, weight: .heavy, design: .rounded))
+                    .font(.system(size: 120, weight: .heavy, design: .serif))
                     .foregroundStyle(RSColor.paper)
                     .shadow(color: .black.opacity(0.5), radius: 15, y: 4)
                     .frame(height: 120)
@@ -170,6 +178,11 @@ struct CameraView: View {
             CameraChip(viewModel: viewModel)
                 .padding(.bottom, layout.bottom(146))
                 .frame(maxHeight: .infinity, alignment: .bottom)
+
+            DarkroomButton(viewModel: viewModel)
+                .padding(.leading, 18)
+                .padding(.bottom, layout.bottom(146))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
 
             // Centred over the lens button below it.
             ZoomButton(viewModel: viewModel)
@@ -202,7 +215,7 @@ struct CameraView: View {
             Button(action: viewModel.galleryTapped) {
                 ZStack {
                     RSColor.raised
-                    if let look = viewModel.pendingShot {
+                    if let look = viewModel.pendingShot, !viewModel.sendsToDarkroom {
                         // The shot on its way, as the viewfinder saw it.
                         PhotoLookView(image: viewModel.scene, camera: look, usesThumbnail: true)
                             .environment(\.liveFrames, shotFrames)
@@ -212,7 +225,7 @@ struct CameraView: View {
                 }
                 .frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
-                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(RSColor.paper.opacity(0.85), lineWidth: 2) }
+                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(RSColor.leather, lineWidth: 2) }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -235,7 +248,7 @@ struct CameraView: View {
                 RSIconView(.flip, size: 24, lineWidth: 1.8)
                     .foregroundStyle(RSColor.paper)
                     .frame(width: 56, height: 56)
-                    .glass(cornerRadius: 28, tint: RSColor.glass(0.5))
+                    .glass(cornerRadius: 28, tint: RSColor.leather)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -255,7 +268,7 @@ private struct CameraTopBar: View {
         HStack {
             Button(action: viewModel.flashTapped) {
                 RSIconView(viewModel.flash == .off ? .boltSlash : .bolt, size: 22, lineWidth: 1.8)
-                    .foregroundStyle(viewModel.flash == .on ? RSColor.amber : RSColor.paper)
+                    .foregroundStyle(viewModel.flash == .on ? RSColor.butter : RSColor.paper)
                     .frame(width: 44, height: 44)
                     .overlay(alignment: .bottomTrailing) {
                         if viewModel.flash == .auto {
@@ -299,11 +312,11 @@ private struct CameraTopBar: View {
 
             Button(action: viewModel.timerTapped) {
                 RSIconView(.timer, size: 22, lineWidth: 1.8)
-                    .foregroundStyle(viewModel.isTimerOn ? RSColor.amber : RSColor.paper)
+                    .foregroundStyle(viewModel.isTimerOn ? RSColor.butter : RSColor.paper)
                     .frame(width: 44, height: 44)
                     .overlay(alignment: .bottomTrailing) {
                         if viewModel.isTimerOn {
-                            badge("3s").foregroundStyle(RSColor.amber).padding(.trailing, 3).padding(.bottom, 4)
+                            badge("3s").foregroundStyle(RSColor.butter).padding(.trailing, 3).padding(.bottom, 4)
                         }
                     }
                     .glass(cornerRadius: 22)
@@ -317,7 +330,7 @@ private struct CameraTopBar: View {
 
     private func badge(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 9, weight: .heavy, design: .rounded))
+            .font(.system(size: 9, weight: .heavy, design: .serif))
             .accessibilityHidden(true)
     }
 }
@@ -344,7 +357,7 @@ private struct CameraChip: View {
             .padding(.leading, 6)
             .padding(.trailing, 14)
             .frame(height: 44)
-            .glass(cornerRadius: 22, tint: RSColor.glass(0.5), visibility: visible ? 1 : 0)
+            .glass(cornerRadius: 22, tint: RSColor.leather, visibility: visible ? 1 : 0)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -354,6 +367,41 @@ private struct CameraChip: View {
         .animation(RSMotion.fade, value: visible)
         .animation(RSMotion.chip, value: viewModel.isStripVisible)
         .accessibilityLabel(viewModel.chipLabel)
+        .accessibilityHidden(!visible)
+    }
+}
+
+/// The red lamp: the way into the darkroom, lit while sheets are waiting there.
+private struct DarkroomButton: View {
+    let viewModel: CameraViewModel
+
+    var body: some View {
+        let visible = viewModel.isChipVisible
+        let isLit = viewModel.waitingCount > 0
+        Button(action: viewModel.darkroomTapped) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(isLit ? RSColor.safelight : Color(hex: 0x5A2219))
+                    .frame(width: 16, height: 16)
+                    .shadow(color: isLit ? RSColor.safelight : .clear, radius: 6)
+                if isLit {
+                    Text("\(viewModel.waitingCount)")
+                        .rsText(.chip.tabularDigits())
+                        .foregroundStyle(RSColor.paper)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minWidth: 44)
+            .frame(height: 44)
+            .glass(cornerRadius: 22, tint: RSColor.leather, visibility: visible ? 1 : 0)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .opacity(visible ? 1 : 0)
+        .allowsHitTesting(visible)
+        .animation(RSMotion.fade, value: visible)
+        .animation(RSMotion.fade, value: viewModel.waitingCount)
+        .accessibilityLabel(viewModel.darkroomLabel)
         .accessibilityHidden(!visible)
     }
 }
@@ -368,9 +416,9 @@ private struct ZoomButton: View {
         Button(action: viewModel.zoomTapped) {
             Text(viewModel.zoomTitle)
                 .rsText(.chip.tabularDigits())
-                .foregroundStyle(viewModel.isZoomed ? RSColor.amber : RSColor.paper)
+                .foregroundStyle(viewModel.isZoomed ? RSColor.butter : RSColor.paper)
                 .frame(width: 44, height: 44)
-                .glass(cornerRadius: 22, tint: RSColor.glass(0.5), visibility: visible ? 1 : 0)
+                .glass(cornerRadius: 22, tint: RSColor.leather, visibility: visible ? 1 : 0)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -382,7 +430,7 @@ private struct ZoomButton: View {
     }
 }
 
-/// Five camera cards over the live preview. One tap switches the look and folds the strip away.
+/// Every film as a box, over the live preview. One tap switches the look and folds the strip away.
 private struct CameraStrip: View {
     let viewModel: CameraViewModel
 
@@ -411,7 +459,9 @@ private struct CameraStrip: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {
                     ForEach(CameraStyle.allCases) { camera in
-                        CameraCard(camera: camera, isSelected: camera == viewModel.style) {
+                        CameraCard(
+                            camera: camera, isSelected: camera == viewModel.style, lockedText: viewModel.lockedText(for: camera)
+                        ) {
                             viewModel.pick(camera)
                         }
                     }
@@ -440,15 +490,15 @@ private struct CameraStrip: View {
     }
 }
 
-/// The soft amber outline on first launch: box-shadow 0 0 0 1.5px amber 55%, 0 0 40px amber 18%.
+/// The soft butter outline on first launch: box-shadow 0 0 0 1.5px butter 55%, 0 0 40px butter 18%.
 private struct FirstRunGlow: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 28)
-                .fill(RSColor.amber.opacity(0.18))
+                .fill(RSColor.butter.opacity(0.18))
                 .blur(radius: 20)
             RoundedRectangle(cornerRadius: 29.5)
-                .strokeBorder(RSColor.amber.opacity(0.55), lineWidth: 1.5)
+                .strokeBorder(RSColor.butter.opacity(0.55), lineWidth: 1.5)
                 .padding(-1.5)
         }
         // A box-shadow is never drawn under its own box.
@@ -465,29 +515,27 @@ private struct FirstRunGlow: View {
 struct CameraCard: View {
     let camera: CameraStyle
     let isSelected: Bool
+    var lockedText: String?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                PhotoLookView(image: .sample(camera.sample), camera: camera, usesThumbnail: true)
+                FilmBox(camera: camera, lockedText: lockedText)
                     .frame(width: 88, height: 110)
-                    .overlay(alignment: .bottom) {
-                        Color(hex: camera.accentHex).frame(height: 4)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(alignment: .topTrailing) {
                         if isSelected {
                             RSIconView(.check, size: 13, lineWidth: 3.2)
-                                .foregroundStyle(RSColor.onAmber)
+                                .foregroundStyle(RSColor.onButter)
                                 .frame(width: 22, height: 22)
-                                .background(RSColor.amber, in: Circle())
-                                .padding(6)
+                                .background(RSColor.butter, in: Circle())
+                                .padding(.trailing, 5)
+                                .padding(.top, 29)
                         }
                     }
                     .overlay {
-                        RoundedRectangle(cornerRadius: 18.5)
-                            .strokeBorder(RSColor.amber, lineWidth: 2.5)
+                        RoundedRectangle(cornerRadius: 8.5)
+                            .strokeBorder(RSColor.butter, lineWidth: 2.5)
                             .padding(-2.5)
                             .opacity(isSelected ? 1 : 0)
                     }
@@ -501,7 +549,7 @@ struct CameraCard: View {
         }
         .buttonStyle(PressScaleStyle(scale: 0.95))
         .animation(RSMotion.selection, value: isSelected)
-        .accessibilityLabel("\(camera.name). \(camera.summary)\(isSelected ? " Selected." : "")")
+        .accessibilityLabel("\(camera.name). \(camera.summary)\(lockedText.map { " \($0) to use it." } ?? "")\(isSelected ? " Selected." : "")")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -514,7 +562,7 @@ private struct BlockedBackdrop: View {
         GeometryReader { proxy in
             EllipticalGradient(
                 stops: [
-                    .init(color: Color(hex: 0x221F1B), location: 0),
+                    .init(color: Color(hex: 0x1E2A25), location: 0),
                     .init(color: RSColor.ink, location: 0.7),
                     .init(color: RSColor.ink, location: 1),
                 ],
@@ -609,7 +657,9 @@ private struct CaptureEffects: View {
     let mode: CaptureMode
     /// What the lens sees. A live scene is drawn from the frames around this view, frozen as the shutter fired.
     let scene: PhotoImage
-    @Environment(\.designLayout) private var layout
+    /// Where the picture starts from, and the button it lands on.
+    let window: CGRect
+    let landing: CGRect
 
     private struct Flight {
         var progress = 1.0
@@ -619,7 +669,6 @@ private struct CaptureEffects: View {
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let landing = size.height - layout.bottom(122)
             let picture = PhotoPicture(image: scene)
             let flashes = mode == .photo
             ZStack(alignment: .topLeading) {
@@ -633,7 +682,7 @@ private struct CaptureEffects: View {
                 Color.clear
                     .keyframeAnimator(initialValue: Flight(), trigger: shutterCount) { _, value in
                         ZStack(alignment: .topLeading) {
-                            Self.flyingShot(picture, progress: value.progress, in: size, landingY: landing)
+                            Self.flyingShot(picture, progress: value.progress, from: window, to: landing)
                                 .opacity(value.opacity)
                         }
                         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -660,19 +709,17 @@ private struct CaptureEffects: View {
         startControlPoint: UnitPoint(x: 0.4, y: 0), endControlPoint: UnitPoint(x: 0.2, y: 1)
     )
 
-    /// From the whole screen down to the 56pt gallery button, as in the prototype's keyframes.
+    /// From the window down to the button.
     private nonisolated static func flyingShot(
-        _ picture: PhotoPicture, progress: Double, in size: CGSize, landingY: CGFloat
+        _ picture: PhotoPicture, progress: Double, from start: CGRect, to end: CGRect
     ) -> some View {
-        let width = size.width + (56 - size.width) * progress
-        let height = size.height + (56 - size.height) * progress
-        let radius = 50 + (16 - 50) * progress
+        func between(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * progress }
         return picture
-            .frame(width: width, height: height)
+            .frame(width: between(start.width, end.width), height: between(start.height, end.height))
             .colorEffect(LookShaders.filterChain([.sepia(0.3), .saturate(1.2)]))
-            .clipShape(RoundedRectangle(cornerRadius: radius))
+            .clipShape(RoundedRectangle(cornerRadius: between(10, 16)))
             .compositingGroup()
             .shadow(color: .black.opacity(0.5), radius: 15, y: 10)
-            .offset(x: 30 * progress, y: landingY * progress)
+            .offset(x: between(start.minX, end.minX), y: between(start.minY, end.minY))
     }
 }

@@ -2,6 +2,8 @@ import Foundation
 import Observation
 
 nonisolated enum SettingsToggle: Hashable, Sendable {
+    case developsByHand
+    case darkroomReminder
     case saveToPhotos
     case locationOnPhotos
     case shutterSound
@@ -32,6 +34,7 @@ final class SettingsViewModel {
     @ObservationIgnored private let location: any LocationProviding
     @ObservationIgnored private let permissions: any PermissionServicing
     @ObservationIgnored private let saver: PhotosSaver
+    @ObservationIgnored private let reminder: DarkroomReminder
     @ObservationIgnored private let links: AppLinks
     @ObservationIgnored private let openLink: @MainActor (URL, @escaping @MainActor (Bool) -> Void) -> Void
     @ObservationIgnored private let router: AppRouter
@@ -44,6 +47,7 @@ final class SettingsViewModel {
         location: any LocationProviding,
         permissions: any PermissionServicing,
         saver: PhotosSaver,
+        reminder: DarkroomReminder,
         links: AppLinks,
         openLink: @escaping @MainActor (URL, @escaping @MainActor (Bool) -> Void) -> Void,
         router: AppRouter,
@@ -54,6 +58,7 @@ final class SettingsViewModel {
         self.location = location
         self.permissions = permissions
         self.saver = saver
+        self.reminder = reminder
         self.links = links
         self.openLink = openLink
         self.router = router
@@ -63,6 +68,10 @@ final class SettingsViewModel {
 
     var groups: [[SettingsRow]] {
         [
+            [
+                SettingsRow(label: "Develop by hand", kind: .toggle(.developsByHand)),
+                SettingsRow(label: "Darkroom reminder", kind: .toggle(.darkroomReminder)),
+            ],
             [
                 SettingsRow(label: "Save to Photos", kind: .toggle(.saveToPhotos)),
                 SettingsRow(label: "Location on photos", kind: .toggle(.locationOnPhotos)),
@@ -87,6 +96,8 @@ final class SettingsViewModel {
         // Both are on only while iOS allows them: access can be missing, or taken away in Settings.
         case .saveToPhotos: saver.isSaving
         case .locationOnPhotos: settings.locationOnPhotos && location.isAllowed
+        case .developsByHand: settings.developsByHand
+        case .darkroomReminder: reminder.isOn
         case .shutterSound: settings.shutterSound
         case .haptics: settings.haptics
         }
@@ -96,6 +107,8 @@ final class SettingsViewModel {
         switch toggle {
         case .saveToPhotos: toggleSaving()
         case .locationOnPhotos: toggleLocation()
+        case .developsByHand: settings.developsByHand.toggle()
+        case .darkroomReminder: reminder.isOn ? reminder.turnOff() : reminder.turnOn()
         case .shutterSound: settings.shutterSound.toggle()
         case .haptics: settings.haptics.toggle()
         }

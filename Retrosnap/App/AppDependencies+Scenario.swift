@@ -21,6 +21,7 @@ extension AppDependencies {
                 isPosed: scenario.variant == .capture
             ),
             isProcessing: scenario.variant == .processing,
+            darkroom: scenario.darkroom,
             tool: scenario.tool ?? .effect,
             editPreset: scenario.editPreset,
             collageStep: scenario.collageStep,
@@ -77,6 +78,16 @@ extension AppDependencies.Services {
             seed[0] = SeedData.sampleVideo(clock: clock)
         }
 
+        if scenario.screen == .darkroom, scenario.variant != .empty {
+            for index in seed.indices.prefix(4) {
+                seed[index].isUndeveloped = true
+            }
+            // Any photo can be asked for as the sheet in the tray.
+            if let asked = seed.firstIndex(where: { $0.id == scenario.photoID }) {
+                seed[asked].isUndeveloped = true
+            }
+        }
+
         let availability: CameraAvailability = switch scenario.variant {
         case .denied: .denied
         case .unavailable: .busy
@@ -91,6 +102,10 @@ extension AppDependencies.Services {
         settings.lastCamera = scenario.camera ?? .film
         settings.hasSeenCameraIntro = startsInApp && !scenario.firstRun
         settings.hasTakenFirstPhoto = startsInApp
+        settings.developsByHand = scenario.developsByHand
+        settings.printsMade = scenario.prints
+        settings.discoveries = Set(Discovery.allCases.prefix(scenario.notes))
+        settings.notesSeen = scenario.notes
 
         return AppDependencies.Services(
             clock: clock,
@@ -104,6 +119,8 @@ extension AppDependencies.Services {
             clipPlayer: MockClipPlayer(),
             sharing: MockPhotoSharer(toasts: toasts),
             printing: MockPhotoPrinter(),
+            notifications: MockNotificationScheduler(),
+            importer: MockPhotoImporter(clock: clock),
             imageLoader: nil,
             viewfinder: nil,
             shotPreview: nil

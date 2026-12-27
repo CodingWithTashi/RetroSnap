@@ -63,6 +63,42 @@ extension CameraStyle {
                 blurRadius: 0.6, tintHex: 0x20D0C0, tint: 0.14, flash: 0, fade: 0.05, chroma: 0.5, scan: 0.4,
                 vignette: 0.32, grain: 0.22, stamp: .vhs
             )
+        case .nocturne:
+            CameraLook(
+                filters: [.saturate(0), .contrast(1.38), .brightness(0.98)],
+                blurRadius: 0, tintHex: 0x808080, tint: 0, flash: 0, fade: 0, chroma: 0, scan: 0,
+                vignette: 0.7, grain: 0.6, stamp: .none
+            )
+        case .tintype:
+            CameraLook(
+                filters: [.saturate(0), .contrast(1.3), .brightness(0.92), .sepia(0.35)],
+                blurRadius: 0.4, tintHex: 0x6B5A48, tint: 0.25, flash: 0, fade: 0.04, chroma: 0, scan: 0,
+                vignette: 1, grain: 0.3, stamp: .none
+            )
+        case .blueprint:
+            CameraLook(
+                filters: [.saturate(0), .contrast(1.15), .brightness(1.05)],
+                blurRadius: 0, tintHex: 0x0B4FA8, tint: 0.85, flash: 0, fade: 0.05, chroma: 0, scan: 0,
+                vignette: 0.2, grain: 0.2, stamp: .none
+            )
+        case .nightBus:
+            CameraLook(
+                filters: [.contrast(1.18), .saturate(1.25), .brightness(1.02), .hueRotate(degrees: -6)],
+                blurRadius: 0, tintHex: 0x1FA8A0, tint: 0.26, flash: 0, fade: 0, chroma: 0.18, scan: 0,
+                vignette: 0.5, grain: 0.3, stamp: .none
+            )
+        case .attic:
+            CameraLook(
+                filters: [.contrast(0.82), .saturate(0.78), .brightness(1.08), .hueRotate(degrees: 10)],
+                blurRadius: 0, tintHex: 0xE04A9A, tint: 0.24, flash: 0, fade: 0.14, chroma: 0, scan: 0,
+                vignette: 0.3, grain: 0.5, stamp: .none
+            )
+        case .ember:
+            CameraLook(
+                filters: [.sepia(1), .saturate(2.2), .hueRotate(degrees: -22), .contrast(1.2)],
+                blurRadius: 0, tintHex: 0xFF3A12, tint: 0.4, flash: 0, fade: 0, chroma: 0, scan: 0,
+                vignette: 0.6, grain: 0.35, stamp: .none
+            )
         }
     }
 }

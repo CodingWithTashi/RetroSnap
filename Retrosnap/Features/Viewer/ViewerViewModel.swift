@@ -9,6 +9,7 @@ final class ViewerViewModel {
     @ObservationIgnored private let photos: any PhotoStoring
     @ObservationIgnored private let player: any ClipPlaying
     @ObservationIgnored private let sharing: any PhotoSharing
+    @ObservationIgnored private let settings: any SettingsStoring
     @ObservationIgnored private let router: AppRouter
     @ObservationIgnored private let toasts: ToastCenter
     @ObservationIgnored private let dayLabeler: DayLabeler
@@ -18,6 +19,7 @@ final class ViewerViewModel {
         photos: any PhotoStoring,
         player: any ClipPlaying,
         sharing: any PhotoSharing,
+        settings: any SettingsStoring,
         router: AppRouter,
         toasts: ToastCenter,
         dayLabeler: DayLabeler
@@ -26,6 +28,7 @@ final class ViewerViewModel {
         self.photos = photos
         self.player = player
         self.sharing = sharing
+        self.settings = settings
         self.router = router
         self.toasts = toasts
         self.dayLabeler = dayLabeler
@@ -86,11 +89,26 @@ final class ViewerViewModel {
         }
     }
 
+    // MARK: The film of it developing
+
+    /// A print can be shared as a short film of itself coming up in the tray. A clip or a collage cannot.
+    var canShareReel: Bool {
+        guard let photo else { return false }
+        return !photo.isVideo && !photo.isCollage
+    }
+
+    func reelTapped() {
+        guard canShareReel, let photo else { return }
+        player.stop()
+        sharing.shareReel(photo)
+        settings.discoveries.insert(.onFilm)
+    }
+
     // MARK: Moving on
 
     /// Swiping left shows the next (older) photo, right the previous one. Stops at both ends.
     func swiped(_ direction: SwipeDirection) {
-        let all = photos.photos
+        let all = photos.prints
         guard let index = all.firstIndex(where: { $0.id == currentID }) else { return }
         let target = index + (direction == .left ? 1 : -1)
         guard all.indices.contains(target) else { return }

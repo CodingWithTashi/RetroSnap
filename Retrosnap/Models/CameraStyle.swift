@@ -1,12 +1,19 @@
 import Foundation
 
-/// The five cameras. Raw values are the ids used by the design prototype.
+/// The cameras: five that are there from the start, then the films earned by making prints.
+/// Raw values are on disk, so they never change.
 nonisolated enum CameraStyle: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
     case film
     case disposable = "disp"
     case instant = "inst"
     case digicam = "digi"
     case camcorder = "vhs"
+    case nocturne = "noct"
+    case tintype = "tint"
+    case blueprint = "blue"
+    case nightBus = "bus"
+    case attic
+    case ember
 
     var id: String { rawValue }
 
@@ -17,6 +24,12 @@ nonisolated enum CameraStyle: String, CaseIterable, Identifiable, Hashable, Send
         case .instant: "Instant"
         case .digicam: "Digicam"
         case .camcorder: "Camcorder"
+        case .nocturne: "Nocturne"
+        case .tintype: "Tintype"
+        case .blueprint: "Blueprint"
+        case .nightBus: "Night Bus"
+        case .attic: "Attic Roll"
+        case .ember: "Ember"
         }
     }
 
@@ -27,6 +40,12 @@ nonisolated enum CameraStyle: String, CaseIterable, Identifiable, Hashable, Send
         case .instant: "Square"
         case .digicam: "Date stamp"
         case .camcorder: "Home video"
+        case .nocturne: "Black & white"
+        case .tintype: "1870s plate"
+        case .blueprint: "Sun print"
+        case .nightBus: "City lights"
+        case .attic: "Long expired"
+        case .ember: "Red film"
         }
     }
 
@@ -37,6 +56,12 @@ nonisolated enum CameraStyle: String, CaseIterable, Identifiable, Hashable, Send
         case .instant: "Soft, faded square prints in a white frame, like they just slid out of the camera."
         case .digicam: "Crisp early-2000s digital with a cool cast and an orange date in the corner."
         case .camcorder: "Fuzzy home-video color with scanlines and an on-screen timestamp."
+        case .nocturne: "Black and white, pushed hard. Deep shadows and heavy grain."
+        case .tintype: "A plate from the 1870s. Dark, brown and soft at the edges."
+        case .blueprint: "Printed in the sun, in Prussian blue and white. Made for leaves, lace and sky."
+        case .nightBus: "Teal shadows and glowing edges. Made for street lights and wet windows."
+        case .attic: "A roll found in a shoebox. Pink, faded and full of grain."
+        case .ember: "Film loaded back to front. Everything glows red and gold."
         }
     }
 
@@ -54,17 +79,29 @@ nonisolated enum CameraStyle: String, CaseIterable, Identifiable, Hashable, Send
         case .instant: 0xF4A99B
         case .digicam: 0x6FA8FF
         case .camcorder: 0xFF5A4E
+        case .nocturne: 0xD9D9D2
+        case .tintype: 0xB08D6A
+        case .blueprint: 0x4F8FE8
+        case .nightBus: 0x3FC6B4
+        case .attic: 0xE98BBE
+        case .ember: 0xFF7038
         }
     }
 
-    /// `color-mix(in oklab, accent 14%, #1B1916)` from the carousel cards, precomputed.
+    /// `color-mix(in oklab, accent 14%, #17211C)` from the carousel cards, precomputed.
     var cardTintHex: UInt32 {
         switch self {
-        case .film: 0x352A1E
-        case .disposable: 0x342E1F
-        case .instant: 0x352B26
-        case .digicam: 0x262B32
-        case .camcorder: 0x37231E
+        case .film: 0x323223
+        case .disposable: 0x323625
+        case .instant: 0x32322C
+        case .digicam: 0x223237
+        case .camcorder: 0x362B23
+        case .nocturne: 0x2E3732
+        case .tintype: 0x2A2F26
+        case .blueprint: 0x1E2F35
+        case .nightBus: 0x1F352E
+        case .attic: 0x312F30
+        case .ember: 0x352D22
         }
     }
 
@@ -75,13 +112,41 @@ nonisolated enum CameraStyle: String, CaseIterable, Identifiable, Hashable, Send
         case .instant: .photo(1027)
         case .digicam: .photo(1069)
         case .camcorder: .photo(1039)
+        case .nocturne: .photo(1027)
+        case .tintype: .photo(237)
+        case .blueprint: .photo(1015)
+        case .nightBus: .photo(1069)
+        case .attic: .photo(1015)
+        case .ember: .photo(1039)
         }
     }
 
-    /// The camera `offset` steps away, wrapping around both ends.
-    func stepped(by offset: Int) -> CameraStyle {
-        let all = CameraStyle.allCases
-        let index = all.firstIndex(of: self) ?? 0
-        return all[((index + offset) % all.count + all.count) % all.count]
+    /// How many prints have to be made before this film can be used. The first six are free to use at once.
+    var printsNeeded: Int {
+        switch self {
+        case .film, .disposable, .instant, .digicam, .camcorder, .nocturne: 0
+        case .tintype: 3
+        case .blueprint: 8
+        case .nightBus: 15
+        case .attic: 24
+        case .ember: 36
+        }
+    }
+
+    /// The films someone who has made this many prints can use.
+    static func unlocked(byPrints prints: Int) -> [CameraStyle] {
+        allCases.filter { $0.printsNeeded <= prints }
+    }
+
+    /// The next film to be earned, or nil once every one is.
+    static func next(afterPrints prints: Int) -> CameraStyle? {
+        allCases.filter { $0.printsNeeded > prints }.min { $0.printsNeeded < $1.printsNeeded }
+    }
+
+    /// The camera `offset` steps away among `cameras`, wrapping around both ends.
+    func stepped(by offset: Int, in cameras: [CameraStyle]) -> CameraStyle {
+        guard !cameras.isEmpty else { return self }
+        let index = cameras.firstIndex(of: self) ?? 0
+        return cameras[((index + offset) % cameras.count + cameras.count) % cameras.count]
     }
 }

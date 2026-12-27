@@ -61,8 +61,8 @@ nonisolated enum CollageBorder: String, CaseIterable, Identifiable, Hashable, Se
     var hex: UInt32 {
         switch self {
         case .cream: 0xF4EEE6
-        case .black: 0x0A0908
-        case .none: 0x26231F
+        case .black: 0x080C0A
+        case .none: 0x223029
         }
     }
 }

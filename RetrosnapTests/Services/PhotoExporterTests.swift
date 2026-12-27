@@ -3,6 +3,7 @@ import CoreImage
 import Foundation
 import ImageIO
 import Testing
+import UIKit
 @testable import Retrosnap
 
 @MainActor
@@ -318,6 +319,77 @@ final class PhotoExporterTests {
         let baked = try #require(await exporter.bakeClip(photo))
         try? FileManager.default.removeItem(at: baked)
         #expect(exporter.progress[photo.id] == nil)
+    }
+
+    // MARK: The film of a print developing
+
+    @Test func aPrintsFilmStartsOnBlankPaperUnderTheRedLightAndEndsOnThePrint() async throws {
+        var photo = try shot(.film)
+        photo.adjustments = PhotoAdjustments(intensity: 100, grain: 0)
+        let film = try #require(await exporter.reelFile(for: photo))
+        defer { try? FileManager.default.removeItem(at: film) }
+
+        // An upright six-second movie. One film is made for all of this, because drawing its 180 frames
+        // is slow on a simulator.
+        let asset = AVURLAsset(url: film)
+        let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let size = try await track.load(.naturalSize)
+        #expect(size == DevelopingReel.size)
+        let seconds = try await asset.load(.duration).seconds
+        #expect(abs(seconds - DevelopingReel.seconds) < 0.2)
+
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let first = CIImage(cgImage: try await generator.image(at: CMTime(seconds: 0.2, preferredTimescale: 600)).image)
+        let last = CIImage(cgImage: try await generator.image(at: CMTime(seconds: 5.5, preferredTimescale: 600)).image)
+
+        // The middle of the sheet: white paper turned red by the lamp, then the print's own colour.
+        let sheet = DevelopingReel.sheet(isFramed: false)
+        let x = Int(sheet.midX)
+        let y = Int(DevelopingReel.size.height - sheet.midY)
+        let before = renderer.context.pixel(of: first, x: x, y: y)
+        let after = renderer.context.pixel(of: last, x: x, y: y)
+        #expect(before.red > 200 && before.green < 130 && before.blue < 110)
+        #expect(after.red > 205 && after.green > 100 && after.green < 170 && after.blue < 90)
+    }
+
+    @Test func theFilmGoesFromBlankToDevelopedToLit() {
+        #expect(DevelopingReel.moment(at: 0) == DevelopingReel.Moment(emergence: 0, light: 0, caption: 0))
+        let half = DevelopingReel.moment(at: 2.1)
+        #expect(isClose(half.emergence, 0.5) && half.light == 0)
+        #expect(DevelopingReel.moment(at: 4).emergence == 1)
+        #expect(DevelopingReel.moment(at: 4).light > 0.5)
+        #expect(DevelopingReel.moment(at: 6) == DevelopingReel.Moment(emergence: 1, light: 1, caption: 1))
+        #expect(DevelopingReel.sheet(isFramed: false).size == CGSize(width: 520, height: 693))
+        #expect(DevelopingReel.pictureBox(isFramed: true) == DevelopingReel.sheet(isFramed: true))
+    }
+
+    /// Four frames of a film, left in the temporary folder so that they can be looked at after a test run.
+    @Test func framesOfTheFilmCanBeDrawnOneByOne() throws {
+        let sample = try #require(UIImage(named: SampleImage.photo(1015).full)?.cgImage)
+        let original = DevelopingReel.shrunk(CIImage(cgImage: sample))
+        var print = PhotoAdjustments.neutral
+        print.leak = 1
+        let model = LookRenderModel(camera: .film, adjustments: print, framed: true, stampEnabled: false)
+        let layout = BakeLayout(source: original.extent.size, isFramed: false)
+        let parts = try DevelopingReel.prepare(
+            original, model: model, layout: layout, stamp: nil, caption: DevelopingReel.caption(film: "35mm Film"),
+            with: renderer
+        )
+        let frames = FileManager.default.temporaryDirectory.appendingPathComponent("reel-frames", isDirectory: true)
+        try FileManager.default.createDirectory(at: frames, withIntermediateDirectories: true)
+        for (index, time) in [0.3, 2.2, 3.4, 5.8].enumerated() {
+            let frame = DevelopingReel.frame(parts, at: DevelopingReel.moment(at: time))
+            #expect(frame.extent == CGRect(origin: .zero, size: DevelopingReel.size))
+            let picture = try #require(renderer.jpeg(frame, quality: 0.8))
+            try picture.write(to: frames.appendingPathComponent("reel-frame-\(index + 1).jpg"))
+        }
+    }
+
+    @Test func aClipHasNoFilmOfItDeveloping() async throws {
+        let recorded = try await clip(.film)
+        #expect(await exporter.reelFile(for: recorded) == nil)
     }
 
     @Test func aClipWithoutItsMovieBakesNothing() async {

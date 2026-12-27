@@ -30,6 +30,13 @@ nonisolated struct PhotoList: Hashable, Sendable {
         photos.insert(deleted.photo, at: neighborIndex ?? fallback)
     }
 
+    /// Turns an exposed sheet into a print with these settings.
+    mutating func develop(id: Photo.ID, adjustments: PhotoAdjustments) {
+        guard let index = photos.firstIndex(where: { $0.id == id }) else { return }
+        photos[index].isUndeveloped = false
+        photos[index].adjustments = adjustments
+    }
+
     mutating func setAdjustments(_ adjustments: PhotoAdjustments, for id: Photo.ID) {
         guard let index = photos.firstIndex(where: { $0.id == id }) else { return }
         photos[index].adjustments = adjustments
