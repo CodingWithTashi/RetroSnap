@@ -180,12 +180,14 @@ struct DarkroomViewModelTests {
     @Test func aTouchOnALiftedPrintChangesNothing() {
         let vm = make()
         hold(vm, until: 0.5)
+        let lifted = vm.level
         vm.holding(true)
-        world.scheduler.advance(by: .milliseconds(60))
+        world.scheduler.advance(by: .milliseconds(150))
         vm.holding(false)
         #expect(vm.phase == .lifted)
         #expect(!vm.isSolarised)
         #expect(vm.adjustments.solarise == 0)
+        #expect(vm.level == lifted)
     }
 
     @Test func aFinishedPrintCanBeDippedInABathThatIsOnTheShelf() {

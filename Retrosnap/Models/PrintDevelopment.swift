@@ -18,8 +18,9 @@ nonisolated enum PrintDevelopment {
     static let latestFlash = 0.94
     /// How much further a flashed print has to develop before its tones have turned over completely.
     static let turnover = 0.16
-    /// Put back under for less than this, the light has changed nothing.
-    static let flashSlack = 0.02
+    /// Put back under for less than this, a fifth of a second, the light has changed nothing: a lifted print
+    /// that is only tapped stays as it was.
+    static let flashSlack = 0.04
     /// A finger has to travel this far, in widths of the photo, before it counts as rubbing and not as holding.
     static let slack = 0.07
 

@@ -311,6 +311,7 @@ final class DarkroomViewModel {
         }
         // Put back for no more than a touch, the light has changed nothing.
         if let flashedAt, level - flashedAt < PrintDevelopment.flashSlack {
+            level = flashedAt
             self.flashedAt = nil
         }
         feedback.haptic(.soft)
