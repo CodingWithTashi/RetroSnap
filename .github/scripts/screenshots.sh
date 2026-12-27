@@ -14,6 +14,9 @@ find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" -path '*reel-fra
   -exec cp {} docs/screenshots/ \; 2> /dev/null || true
 cp docs/screenshots/reel-frame-*.jpg docs/store-raw/ 2> /dev/null || true
 xcrun simctl install "$udid" "$app"
+# The first launch after an install is slow, and its picture would be of an empty window.
+xcrun simctl launch --terminate-running-process "$udid" com.retrosnap.vintagecamera -rsScreen camera > /dev/null
+sleep 12
 
 shoot() {
   local name=$1
@@ -35,14 +38,14 @@ store() {
 
 store develop -rsScreen darkroom -rsDevelop 0.5 -rsPhoto s1 -rsNotes 6
 store print -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsLeak 1 -rsPhoto s1 -rsNotes 6
-store burn -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsBurn 1 -rsNotes 6 -rsPhoto s5
+store burn -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsBurn 1 -rsNotes 6 -rsPhoto s11 -rsCamera tint
 store solarise-a -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s3
-store solarise-b -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s6
-store solarise-c -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s11
-store tone-sepia -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone sepia -rsNotes 12 -rsPhoto s6
-store tone-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s12
+store solarise-b -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s6 -rsCamera noct
+store solarise-c -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s11 -rsCamera tint
+store tone-sepia -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone sepia -rsNotes 12 -rsPhoto s6 -rsCamera noct
+store tone-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s12 -rsCamera bus
 store tone-copper -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone copper -rsNotes 12 -rsPhoto s5
-store tone-selenium -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone selenium -rsNotes 12 -rsPhoto s9
+store tone-selenium -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone selenium -rsNotes 12 -rsPhoto s9 -rsCamera attic
 store tone-gold -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone gold -rsNotes 12 -rsPhoto s1
 store notebook -rsScreen notebook -rsNotes 9
 store films -rsScreen camera -rsSheet 1 -rsPrints 14
@@ -76,9 +79,9 @@ shoot 14-night-bus -rsScreen look -rsCamera bus
 shoot 15-attic -rsScreen look -rsCamera attic
 shoot 16-ember -rsScreen look -rsCamera ember
 shoot 17-burned -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsBurn 1 -rsNotes 4 -rsPhoto s1
-shoot 18-solarised -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s3
+shoot 18-solarised -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s6 -rsCamera noct
 shoot 19-sepia -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone sepia -rsNotes 12 -rsPhoto s1
-shoot 20-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s7
+shoot 20-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s12 -rsCamera bus
 shoot 21-notebook -rsScreen notebook -rsNotes 7
 shoot 22-viewer -rsScreen viewer
 shoot 23-welcome-print -rsScreen welcome -rsDevelop 0.7 -rsLifted 1

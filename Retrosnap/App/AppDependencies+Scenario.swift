@@ -82,9 +82,12 @@ extension AppDependencies.Services {
             for index in seed.indices.prefix(4) {
                 seed[index].isUndeveloped = true
             }
-            // Any photo can be asked for as the sheet in the tray.
+            // Any photo can be asked for as the sheet in the tray, and on any film.
             if let asked = seed.firstIndex(where: { $0.id == scenario.photoID }) {
                 seed[asked].isUndeveloped = true
+                if let film = scenario.camera {
+                    seed[asked].camera = film
+                }
             }
         }
 

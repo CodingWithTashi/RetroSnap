@@ -2,16 +2,16 @@
 import Foundation
 
 /// The 13 photos the mock library starts with: four today, five yesterday, four a week ago.
-/// Their ids and days are the prototype's; the pictures are the app's own, and the older ones are on
-/// the films that are earned, so the library shows what those look like.
+/// Their ids, films and days are the prototype's; the pictures are the app's own. They stay on five films,
+/// because the notebook has a note for hanging prints from six.
 enum SeedData {
     static func photos(clock: any DateProviding) -> [Photo] {
         let seed: [(id: String, picture: SamplePicture, camera: CameraStyle, daysAgo: Int)] = [
             ("s1", .lake, .film, 0), ("s2", .cake, .disposable, 0), ("s3", .flowers, .instant, 0),
             ("s4", .funfair, .camcorder, 0),
-            ("s5", .coffee, .film, 1), ("s6", .rain, .nocturne, 1), ("s7", .friends, .digicam, 1),
-            ("s8", .turntable, .instant, 1), ("s9", .wagon, .attic, 1),
-            ("s10", .desert, .camcorder, 7), ("s11", .horse, .tintype, 7), ("s12", .tram, .nightBus, 7),
+            ("s5", .coffee, .film, 1), ("s6", .rain, .disposable, 1), ("s7", .friends, .digicam, 1),
+            ("s8", .turntable, .instant, 1), ("s9", .wagon, .film, 1),
+            ("s10", .desert, .camcorder, 7), ("s11", .horse, .film, 7), ("s12", .tram, .digicam, 7),
             ("s13", .dog, .instant, 7),
         ]
         return seed.map { item in
