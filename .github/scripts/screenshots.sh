@@ -1,6 +1,6 @@
 #!/bin/bash
 # Opens the debug app in its designed states (App/LaunchScenario.swift) and takes a picture of each.
-# Usage: docs/screenshots.sh <simulator udid> <path to Retrosnap.app>
+# Usage: screenshots.sh <simulator udid> <path to Retrosnap.app>
 set -euo pipefail
 udid=$1
 app=$2

@@ -511,11 +511,10 @@ final class CameraViewModel {
     /// The camera has delivered the photo, or given up on it.
     private func captured(_ photo: Photo?, review: Review?) {
         pendingShot = nil
-        guard let photo else {
+        guard var photo else {
             toasts.show("Couldn’t save the photo")
             return
         }
-        var photo = photo
         photo.isUndeveloped = settings.developsByHand
         photos.add(photo)
         // A sheet goes to the Photos library once it has been made into a print.

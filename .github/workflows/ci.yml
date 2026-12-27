@@ -14,10 +14,15 @@ permissions:
 
 jobs:
   test:
+    name: ${{ matrix.tests }}
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [RetrosnapTests, RetrosnapUITests]
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Pick a simulator
         run: |
           xcodebuild -version
@@ -37,7 +42,7 @@ jobs:
           set -o pipefail
           xcodebuild test -project Retrosnap.xcodeproj -scheme Retrosnap \
             -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO > build.log 2>&1
+            -only-testing:${{ matrix.tests }} CODE_SIGNING_ALLOWED=NO > build.log 2>&1
       - name: Say what failed
         if: failure()
         run: |
@@ -47,11 +52,12 @@ jobs:
           cat failures.txt
           python3 -c 'print("::error title=Tests::" + open("failures.txt").read().replace("%", "%25").replace("\n", "%0A"))'
       - name: Screenshots
+        if: always() && matrix.tests == 'RetrosnapTests'
         run: .github/scripts/screenshots.sh "$UDID" build/Build/Products/Debug-iphonesimulator/Retrosnap.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: results
+          name: results-${{ matrix.tests }}
           path: |
             build.log
             docs/screenshots
