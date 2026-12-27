@@ -488,7 +488,10 @@ final class CameraViewModel {
     /// Starts this shot's review if the rule asks for one, replacing whatever an earlier shot left.
     private func startReview() -> Review? {
         reviewWork?.cancel()
-        let isWanted = config.reviewRule == .always || (config.reviewRule == .first && !settings.hasTakenFirstPhoto)
+        // Someone who used the app before it had a darkroom is shown it with their next photo.
+        let isNewToDarkroom = sendsToDarkroom && settings.printsMade == 0 && waitingCount == 0
+        let isFirst = !settings.hasTakenFirstPhoto || isNewToDarkroom
+        let isWanted = config.reviewRule == .always || (config.reviewRule == .first && isFirst)
         guard isWanted else {
             review = nil
             reviewWork = nil

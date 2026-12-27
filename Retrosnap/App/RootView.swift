@@ -12,7 +12,7 @@ struct RootView: View {
                 RSColor.ink.ignoresSafeArea()
                 switch app.router.root {
                 case .onboarding(let step):
-                    OnboardingView(step: step, viewModel: app.onboarding, stamp: app.dayLabeler.stamp(for: app.services.clock.now))
+                    OnboardingView(step: step, viewModel: app.onboarding)
                 case .camera:
                     NavigationStack(path: $router.path) {
                         // The viewfinder's stamp shows the time, so it is redrawn as the minute turns.

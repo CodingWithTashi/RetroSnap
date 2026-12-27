@@ -31,6 +31,8 @@ nonisolated enum RSColor {
     static let enamelShade = Color(hex: 0xCDBF9F)
     /// The darkroom's red light.
     static let safelight = Color(hex: 0xFF3B1F)
+    /// White paper as it looks under that light.
+    static let safelitPaper = Color(hex: 0xFF5A3C)
 
     // Text on fills
     static let onButter = Color(hex: 0x1C1A0C)

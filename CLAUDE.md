@@ -6,13 +6,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 RetroSnap is a vintage-camera app for iPhone, written in SwiftUI with no third-party dependencies (bundle id `com.retrosnap.vintagecamera`, portrait only, app target iOS 17.0).
 
-It is a port of the HTML/CSS prototype in `docs/retrosnap-mobile-app-design/project/`, and the code refers to that prototype constantly: a "board" is one of its static screens, and many raw values and constants are its ids and CSS numbers.
+Its own idea is the darkroom: a photo is not finished when it is taken. It waits as a blank sheet, and the user develops it by holding it in a tray under a red light; when they lift it decides how it looks. App Review rejected the first version under guideline 4.3 (indistinguishable from existing retro cameras), so new work should build on the darkroom rather than on what other camera apps have.
+
+The app started as a port of the HTML/CSS prototype in `docs/retrosnap-mobile-app-design/project/`, and the code refers to that prototype constantly: a "board" is one of its static screens, and many raw values and constants are its ids and CSS numbers.
 
 - `RetroSnap.dc.html`: the primary design, with every board and the design system.
 - `RetroSnapApp.dc.html`: the interactive prototype and its app logic.
 - `Photo.dc.html`: the Photo component, with the `LOOKS` table and `renderVals()`.
 
-The goal is to match the prototype pixel for pixel. Read the HTML and CSS source for dimensions, colours and layout rules; do not render the design files in a browser or screenshot them unless asked.
+The screens behind a photo (viewer, edit, print, collage, settings) still follow its layout. The camera body, the darkroom, the colours, the serif lettering and the icon do not come from it and replace it where they differ. Read the HTML and CSS source for dimensions, colours and layout rules; do not render the design files in a browser or screenshot them unless asked.
 
 Current state: on a device everything is real: the camera (photo and video, zoom, flash), permissions, location, the photo library on disk, saving to Photos, the share sheet and AirPrint. The simulator has no camera, so `MockCameraService` stands in for it there and serves one still scene per lens. The Privacy and Help rows of Settings open the addresses in `AppLinks.released` (`App/AppConfig.swift`) and are hidden while those are nil.
 
@@ -42,6 +44,7 @@ xcodebuild test -project Retrosnap.xcodeproj -scheme Retrosnap \
 - If a run fails with "Failed to clone device", add `-parallel-testing-enabled NO`. The tests then run on the simulator itself instead of a clone.
 - Tests need an iOS 26.2+ simulator, because the test targets' deployment target is 26.2 while the app's is 17.0. The simulators on this machine are `Retrosnap 16e` (iOS 26.3) and `Retrosnap 16 iOS18` (build and run only; its destination needs `,OS=18.0`). List them with `xcrun simctl list devices available`.
 - The UI test `testOnboardingShowsOnceAndTheCameraLibraryAndSettingsAreRemembered` launches with `-rsLive fresh`, which wipes the app's saved settings and photos on the simulator it runs on.
+- `.github/workflows/ci.yml` runs the unit and UI tests on every pull request and photographs the main screens (`.github/scripts/screenshots.sh`).
 - No linter or formatter is configured.
 - The project uses file-system-synchronized groups: a file created under `Retrosnap/`, `RetrosnapTests/` or `RetrosnapUITests/` is in its target already. Do not edit `project.pbxproj` to add files.
 - `Retrosnap/Info.plist` holds only `UIAppFonts`. Everything else in the Info.plist (usage descriptions, orientations, display name) comes from the `INFOPLIST_KEY_*` build settings in `project.pbxproj`.
@@ -59,9 +62,12 @@ xcrun simctl io booted screenshot out.png
 
 | Argument | Values |
 | --- | --- |
-| `-rsScreen` | `welcome` `how` `permCam` `permLib` `camera` `carousel` `result` `gallery` `viewer` `edit` `collage` `print` `settings`, plus `catalog` (the design system on one page) and `look` (one camera look full screen) |
+| `-rsScreen` | `welcome` `how` `permCam` `permLib` `camera` `carousel` `darkroom` `result` `gallery` `viewer` `edit` `collage` `print` `settings`, plus `catalog` (the design system on one page) and `look` (one camera look full screen) |
 | `-rsVariant` | `capture` `saved` `processing` `recording` `videoMode` `video` `denied` `unavailable` `libDenied` `lowStorage` `empty` |
-| `-rsCamera` | `film` `disp` `inst` `digi` `vhs` |
+| `-rsCamera` | `film` `disp` `inst` `digi` `vhs` `noct` `tint` `blue` `bus` `attic` `ember` |
+| `-rsDevelop` | `0`…`1`: the darkroom with its sheet that far along; `-rsLifted 1` turns the light on, `-rsLeak 1`…`3` adds a light leak |
+| `-rsPrints` | how many prints have been made, which decides the films there are to use |
+| `-rsByHand 0` | photos are finished as they are taken |
 | `-rsScenario returning` | skips onboarding and opens on the camera |
 | `-rsLive` | `1` runs the live services on what earlier launches saved; `fresh` wipes that first |
 
@@ -108,13 +114,21 @@ The mocks, `SeedData`, `LaunchScenario`, the design catalog and `MockSamples.xca
 - The shutter's flash and fly-to-gallery start at the tap, from the viewfinder frame frozen in `LiveCameraService.shotFeed`. The photo lands later (over a second with flash), and until then `CameraViewModel.pendingShot` makes the gallery button show that frozen frame.
 - Nothing audio or file related may run on the main actor at the shutter: on a phone the click's `AVAudioPlayer` cost 70 ms to build and 90 ms to start, and opening a HEIC cost 30 ms. `ClickSound` has its own queue, and files are opened in `@concurrent` functions.
 
+### The darkroom
+
+- With "Develop by hand" on, `CameraViewModel.captured` files a photo with `isUndeveloped` set and does not save it to Photos. `PhotoStoring.waitingSheets` is the darkroom's queue; everything else reads `PhotoStoring.prints`. Clips are never sent there.
+- `DarkroomViewModel` runs one sheet at a time: blank, developing, lifted. `PrintDevelopment` turns the time in the tray into ordinary `PhotoAdjustments`, so the viewer, the editor and the exporter need to know nothing about it.
+- A light leak is `PhotoAdjustments.leak`, drawn by `rs_lightLeak` in `RetroLook.metal`.
+- `settings.printsMade` counts prints and unlocks films (`CameraStyle.printsNeeded`). Nothing is timed or sold, and "Develop all for me" is always there.
+- `DarkroomReminder` sets at most one local notification, for the evening after the app was left, and only once the user has turned it on.
+
 ### Photos and persistence
 
 - `Photo.image` is a `PhotoImage`: `.sample` (an asset-catalog picture) or `.file(full:thumbnail:)` (file names inside the library folder).
 - `PhotoPicture` is the only view that turns a `PhotoImage` into pixels. File images load through the `photoImageLoader` environment value, which is nil while the app runs on mocks.
 - `MockPhotoStore` and `DiskPhotoStore` both delegate ordering to the `PhotoList` value type: newest first, and Undo puts a photo back next to its older neighbour.
 - `DiskPhotoStore` keeps a versioned `library.json` index beside the photo files in `Application Support/Library`. A deleted photo's files stay on disk for the undo window (the toast duration plus one second), and files no photo owns are removed at the next launch.
-- `Photo` is `Codable` and written to that index, and `CameraStyle` and `FlashMode` raw values are written to the user defaults. Those raw values are the prototype's ids and are on disk, so do not rename them.
+- `Photo` is `Codable` and written to that index, and `CameraStyle` and `FlashMode` raw values are written to the user defaults. Those raw values are on disk, so do not rename them.
 
 ### The look pipeline
 

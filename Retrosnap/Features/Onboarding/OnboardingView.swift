@@ -4,15 +4,14 @@ import SwiftUI
 struct OnboardingView: View {
     let step: OnboardingStep
     let viewModel: OnboardingViewModel
-    let stamp: PhotoStampText
 
     var body: some View {
         ZStack {
             switch step {
             case .welcome:
-                WelcomeView(stamp: stamp, onContinue: viewModel.continueTapped)
+                WelcomeView(onContinue: viewModel.continueTapped)
             case .howItWorks:
-                HowItWorksView(stamp: stamp, onContinue: viewModel.continueTapped)
+                HowItWorksView(onContinue: viewModel.continueTapped)
             case .cameraPermission, .photosPermission:
                 PermissionView(
                     content: viewModel.permission(for: step),
@@ -27,15 +26,24 @@ struct OnboardingView: View {
 }
 
 struct WelcomeView: View {
-    let stamp: PhotoStampText
     let onContinue: () -> Void
+    @State private var isDeveloped = false
     @Environment(\.designLayout) private var layout
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .top) {
             RSColor.ink
-            PhotoLookView(image: .sample(.welcomeHero), camera: .film, stamp: stamp, stampBottom: 0.22)
+            // The picture arrives as it does in the darkroom: red first, then its own colours.
+            PhotoLookView(image: .sample(.welcomeHero), camera: .film)
                 .frame(height: 560)
+                .grayscale(isDeveloped ? 0 : 1)
+                .colorMultiply(isDeveloped ? .white : RSColor.safelitPaper)
+                .onAppear {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.8).delay(0.7)) {
+                        isDeveloped = true
+                    }
+                }
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [RSColor.ink(0), RSColor.ink], startPoint: .top, endPoint: .bottom)
                         .frame(height: 220)
@@ -82,7 +90,6 @@ struct LogoMark: View {
 }
 
 struct HowItWorksView: View {
-    let stamp: PhotoStampText
     let onContinue: () -> Void
     @Environment(\.designLayout) private var layout
 
@@ -116,7 +123,7 @@ struct HowItWorksView: View {
                 }
                 StepCard(number: 3, title: "Develop it", detail: "Hold it in the tray. Lift it when you like it.") {
                     PhotoLookView(image: .sample(.tile(1016)), camera: .nocturne)
-                        .colorMultiply(Color(hex: 0xFF5A3C))
+                        .colorMultiply(RSColor.safelitPaper)
                 }
             }
             .padding(.top, 28)
@@ -173,6 +180,7 @@ private struct StepCard<Thumbnail: View>: View {
                 Text(detail)
                     .rsText(.caption.lineHeight(1.35).multiline())
                     .foregroundStyle(RSColor.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

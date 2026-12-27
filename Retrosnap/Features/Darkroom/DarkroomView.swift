@@ -130,7 +130,8 @@ struct DarkroomView: View {
         .frame(width: size.width, height: size.height)
         .compositingGroup()
         // Under the safelight everything is red; the true colours are only seen when it is lifted out.
-        .colorMultiply(isLit ? .white : Color(hex: 0xFF5A3C))
+        .grayscale(isLit ? 0 : 1)
+        .colorMultiply(isLit ? .white : RSColor.safelitPaper)
         .overlay { Ripples(isMoving: viewModel.phase == .developing && !reduceMotion).clipped() }
         .clipShape(RoundedRectangle(cornerRadius: 3))
         .shadow(color: .black.opacity(0.5), radius: isLit ? 22 : 4, y: isLit ? 16 : 2)

@@ -200,6 +200,22 @@ struct DarkroomViewModelTests {
         #expect(vm.waitingCount == 5)
     }
 
+    @Test func someoneFromBeforeTheDarkroomIsShownItOnce() {
+        make().developAllTapped()
+        world.settings.printsMade = 0
+        world.settings.hasTakenFirstPhoto = true
+        world.router.returnToCamera()
+        let vm = camera()
+        vm.shutterTapped()
+        world.scheduler.advance(by: .seconds(1))
+        #expect(world.router.path == [.darkroom(world.photos.photos[0].id)])
+
+        world.router.returnToCamera()
+        vm.shutterTapped()
+        world.scheduler.advance(by: .seconds(1))
+        #expect(world.router.path.isEmpty)
+    }
+
     @Test func aFilmCannotBeUsedBeforeItIsEarned() {
         let vm = camera()
         vm.pick(.tintype)
