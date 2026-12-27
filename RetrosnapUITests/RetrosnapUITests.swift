@@ -215,11 +215,15 @@ final class RetrosnapUITests: XCTestCase {
         let tile = app.buttons["Disposable photo, Today"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
         tile.tap()
+        // The toast is up for under three seconds, so Undo comes first and nothing is checked in between.
         tap("Delete")
-        expectText("Photo deleted")
-        XCTAssertFalse(app.buttons["Disposable photo, Today"].exists)
         tap("Undo")
         expectButton("Disposable photo, Today")
+        // Without Undo it stays gone.
+        tile.tap()
+        tap("Delete")
+        expectText("Photos")
+        XCTAssertFalse(app.buttons["Disposable photo, Today"].exists)
 
         // Settings and back, then back to the camera.
         tap("Settings")
