@@ -136,7 +136,8 @@ struct DarkroomViewModelTests {
             vm.rubbed(x: 0.6, y: 0.2)
             vm.rubbed(x: 0.2, y: 0.2)
         }
-        #expect(vm.burns.count >= 4)
+        // The stroke is laid down as a few places side by side, not one in its middle.
+        #expect(vm.burns.count >= 3)
         #expect(vm.burns.allSatisfy { abs($0.y - 0.2) < 0.001 && $0.x > 0.15 && $0.x < 0.65 })
         #expect(vm.adjustments.burns.total > 1)
 

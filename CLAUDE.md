@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 RetroSnap is a vintage-camera app for iPhone, written in SwiftUI with no third-party dependencies (bundle id `com.retrosnap.vintagecamera`, portrait only, app target iOS 17.0).
 
-Its own idea is the darkroom: a photo is not finished when it is taken. It waits as a blank sheet, and the user develops it by holding it in a tray under a red light; when they lift it decides how it looks. App Review rejected the first version under guideline 4.3 (indistinguishable from existing retro cameras), so new work should build on the darkroom rather than on what other camera apps have.
+Its own idea is the darkroom: a photo is not finished when it is taken. It waits as a blank sheet, and the user develops it by holding it in a tray under a red light; when they lift it decides how it looks. While it is in the tray it can be worked on the way a print is: rubbed darker in places, put back under after the light has come on so that its tones turn over, and dipped in a toning bath. A notebook records what the user has found out, and its notes earn the baths. App Review rejected the first version under guideline 4.3 (indistinguishable from existing retro cameras), so new work should build on the darkroom rather than on what other camera apps have.
 
 The app started as a port of the HTML/CSS prototype in `docs/retrosnap-mobile-app-design/project/`, and the code refers to that prototype constantly: a "board" is one of its static screens, and many raw values and constants are its ids and CSS numbers.
 
@@ -62,10 +62,12 @@ xcrun simctl io booted screenshot out.png
 
 | Argument | Values |
 | --- | --- |
-| `-rsScreen` | `welcome` `how` `permCam` `permLib` `camera` `carousel` `darkroom` `result` `gallery` `viewer` `edit` `collage` `print` `settings`, plus `catalog` (the design system on one page) and `look` (one camera look full screen) |
+| `-rsScreen` | `welcome` `how` `permCam` `permLib` `camera` `carousel` `darkroom` `notebook` `result` `gallery` `viewer` `edit` `collage` `print` `settings`, plus `catalog` (the design system on one page) and `look` (one camera look full screen) |
 | `-rsVariant` | `capture` `saved` `processing` `recording` `videoMode` `video` `denied` `unavailable` `libDenied` `lowStorage` `empty` |
 | `-rsCamera` | `film` `disp` `inst` `digi` `vhs` `noct` `tint` `blue` `bus` `attic` `ember` |
-| `-rsDevelop` | `0`…`1`: the darkroom with its sheet that far along; `-rsLifted 1` turns the light on, `-rsLeak 1`…`3` adds a light leak |
+| `-rsDevelop` | `0`…`1`: the darkroom with its sheet that far along; `-rsLifted 1` turns the light on, `-rsLeak 1`…`3` adds a light leak. The welcome screen's sheet takes the same two |
+| `-rsTone` | `sepia` `selenium` `gold` `iron` `copper`: the lifted print in that bath. `-rsSolarise 0`…`1` turns its tones over, `-rsBurn 1` rubs its top corners |
+| `-rsNotes` | how many of the notebook's 16 entries are found, which decides the baths there are to use |
 | `-rsPrints` | how many prints have been made, which decides the films there are to use |
 | `-rsByHand 0` | photos are finished as they are taken |
 | `-rsScenario returning` | skips onboarding and opens on the camera |
@@ -83,7 +85,7 @@ xcrun simctl io booted screenshot out.png
 
 `LaunchScenario.runsLive(onSimulator:)` decides which services run:
 
-- A device launched with no `-rs` arguments runs the live ones (`Services/Live`): `LiveCameraService`, `DiskPhotoStore`, `UserDefaultsSettingsStore`, `LivePermissionService`, `LiveLocationService`, `LiveStorageMonitor`, `PhotoExporter`, `PhotoShareSheet`, `AirPrinter`, `ClipPlayer` and `PhotoImageLoader`.
+- A device launched with no `-rs` arguments runs the live ones (`Services/Live`): `LiveCameraService`, `DiskPhotoStore`, `UserDefaultsSettingsStore`, `LivePermissionService`, `LiveLocationService`, `LiveStorageMonitor`, `PhotoExporter`, `PhotoImporter`, `PhotoShareSheet`, `AirPrinter`, `ClipPlayer` and `PhotoImageLoader`.
 - The simulator, and any launch with a `-rs` argument, runs in-memory mocks on `FixedClock.design` (11 October 2026, 4:12 PM) with the 13 `SeedData` photos, unless `-rsLive` is passed.
 
 So running in the simulator from Xcode shows seeded mock data and saves nothing.
@@ -119,6 +121,14 @@ The mocks, `SeedData`, `LaunchScenario`, the design catalog and `MockSamples.xca
 - With "Develop by hand" on, `CameraViewModel.captured` files a photo with `isUndeveloped` set and does not save it to Photos. `PhotoStoring.waitingSheets` is the darkroom's queue; everything else reads `PhotoStoring.prints`. Clips are never sent there.
 - `DarkroomViewModel` runs one sheet at a time: blank, developing, lifted. `PrintDevelopment` turns the time in the tray into ordinary `PhotoAdjustments`, so the viewer, the editor and the exporter need to know nothing about it.
 - A light leak is `PhotoAdjustments.leak`, drawn by `rs_lightLeak` in `RetroLook.metal`.
+- The craft is three more fields of `PhotoAdjustments`, so it also travels with the print everywhere:
+  - `burns`: places rubbed darker while the sheet is under (`DarkroomViewModel.rubbed`, `[Burn].rub`). They are drawn over the photo by `BurnLayer` on screen and by `LookRenderer.burned` in files.
+  - `solarise`: a lifted print put back under has seen the light, and its tones turn over as it develops on (`PrintDevelopment.solarisation`, `rs_solarise`).
+  - `tone`: the bath a lifted print was dipped in (`PrintTone`, `rs_tone`).
+  The editor's Reset keeps all three (`PhotoAdjustments.keepingCraft`), because they were made in the tray and cannot be made again.
+- `Discovery` is the notebook: 16 things a print can be the first to show. `Discovery.made(by:)` is the only place that decides them, from a `PrintFacts`. They are kept in `settings.discoveries`, and their count unlocks the baths (`PrintTone.notesNeeded`).
+- "Bring in photos" turns pictures from the system picker into blank sheets (`PhotoImporting`, `Photo.isBroughtIn`). The picker runs out of process, so it needs no photo library permission.
+- The viewer can share a six-second film of a print developing. `DevelopingReel` draws its frames with Core Image from the same `LookRenderer` output as the saved photo, and `PhotoExporter.exportReel` writes them with `AVAssetWriter`.
 - `settings.printsMade` counts prints and unlocks films (`CameraStyle.printsNeeded`). Nothing is timed or sold, and "Develop all for me" is always there.
 - `DarkroomReminder` sets at most one local notification, for the evening after the app was left, and only once the user has turned it on.
 
@@ -126,6 +136,7 @@ The mocks, `SeedData`, `LaunchScenario`, the design catalog and `MockSamples.xca
 
 - `Photo.image` is a `PhotoImage`: `.sample` (an asset-catalog picture) or `.file(full:thumbnail:)` (file names inside the library folder).
 - `PhotoPicture` is the only view that turns a `PhotoImage` into pixels. File images load through the `photoImageLoader` environment value, which is nil while the app runs on mocks.
+- The gallery hangs the prints on drying lines, three to a line (`DryingLine`); a print's tilt comes from its id.
 - `MockPhotoStore` and `DiskPhotoStore` both delegate ordering to the `PhotoList` value type: newest first, and Undo puts a photo back next to its older neighbour.
 - `DiskPhotoStore` keeps a versioned `library.json` index beside the photo files in `Application Support/Library`. A deleted photo's files stay on disk for the undo window (the toast duration plus one second), and files no photo owns are removed at the next launch.
 - `Photo` is `Codable` and written to that index, and `CameraStyle` and `FlashMode` raw values are written to the user defaults. Those raw values are on disk, so do not rename them.
@@ -139,7 +150,7 @@ A camera's look is drawn in four stages, each mirroring a part of the prototype'
 3. `PhotoLookView` draws the layers in the prototype's order: image, filtered image, overlays, stamps, then Light and Contrast over everything.
 4. `LookShaders` is the only caller of `ShaderLibrary`; `RetroLook.metal` implements the CSS filter and blend maths on gamma-encoded sRGB.
 
-A change to a shader's signature in `RetroLook.metal` needs the matching change in `LookShaders`.
+A change to a shader's signature in `RetroLook.metal` needs the matching change in `LookShaders` and in `LookRenderer`, which runs the same shaders as Core Image kernels for the files that leave the app.
 
 ### Design system
 
@@ -162,6 +173,8 @@ The app target builds in Swift 5 mode with `SWIFT_DEFAULT_ACTOR_ISOLATION = Main
 
 - Unit tests use Swift Testing: `@MainActor struct …Tests`, `@Test`, `#expect`.
 - `RetrosnapTests/Support` has `TestWorld` (a fully mocked app for view-model tests), `ManualScheduler` (virtual time, moved with `advance(by:)`) and `FeedbackSpy`.
+- The test targets check member imports: a test file has to import the module of every member it uses (`ImageIO` for `CGImagePropertyOrientation.right`, for example), even when another file's import would otherwise cover it.
+- Inside `#expect`, give `allSatisfy` and the like a closure, not a key path: `#expect(items.allSatisfy(\.isDone))` does not compile.
 - UI tests are XCTest and find elements by accessibility label and visible text. Changing copy or a VoiceOver label can break them, and the same strings are asserted in the view-model unit tests.
 
 ## The rules in `.claude/rules/ecc/swift/`

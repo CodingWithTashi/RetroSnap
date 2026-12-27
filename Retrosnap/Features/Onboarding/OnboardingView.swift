@@ -85,7 +85,7 @@ struct WelcomeView: View {
 
     private var tray: some View {
         // The sheet keeps its 3:4 shape and leaves room for the words on a small phone.
-        let height = min(300, layout.size.height * 0.34)
+        let height = min(340, layout.size.height * 0.4)
         let sheet = CGSize(width: height * 3 / 4, height: height)
         return DeveloperTray(sheet: sheet, isLit: viewModel.isLit) {
             ZStack {

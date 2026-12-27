@@ -129,6 +129,10 @@ static float3 rs_lightLeak(float3 c, float2 uv, float2 leak) {
 static float3 rs_solarise(float3 c, float amount) {
     if (amount <= 0.0) { return c; }
     float3 turned = 4.0 * c * (1.0 - c);
+    // Each colour turns over at its own point, which leaves false colours. Most of that is taken out again,
+    // so the print reads as silver with a little of its colour left in it.
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    turned = mix(turned, float3(4.0 * l * (1.0 - l)), 0.72);
     return mix(c, turned, clamp(amount, 0.0, 1.0) * 0.88);
 }
 

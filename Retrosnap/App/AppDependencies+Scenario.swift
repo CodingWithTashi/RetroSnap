@@ -82,6 +82,10 @@ extension AppDependencies.Services {
             for index in seed.indices.prefix(4) {
                 seed[index].isUndeveloped = true
             }
+            // Any photo can be asked for as the sheet in the tray.
+            if let asked = seed.firstIndex(where: { $0.id == scenario.photoID }) {
+                seed[asked].isUndeveloped = true
+            }
         }
 
         let availability: CameraAvailability = switch scenario.variant {

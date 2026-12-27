@@ -31,8 +31,13 @@ nonisolated struct DryingLine: Identifiable, Hashable, Sendable {
     /// How a print hangs from its peg. It comes from the photo's id, so a print hangs the same way every
     /// time it is seen.
     static func tilt(for id: Photo.ID) -> Double {
-        let mixed = id.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) % 1009 }
-        return (Double(mixed) / 1008 * 2 - 1) * sway
+        // FNV-1a, so that ids one character apart hang quite differently.
+        var hash: UInt32 = 2_166_136_261
+        for byte in id.utf8 {
+            hash = (hash ^ UInt32(byte)) &* 16_777_619
+        }
+        let mixed = (hash ^ (hash >> 15)) % 1000
+        return (Double(mixed) / 999 * 2 - 1) * sway
     }
 }
 
