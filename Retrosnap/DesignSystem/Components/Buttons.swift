@@ -18,7 +18,7 @@ struct PressScaleStyle: ButtonStyle {
     }
 }
 
-/// The one amber button a screen may have.
+/// The one butter button a screen may have.
 struct PrimaryButton: View {
     let title: String
     var icon: RSIcon?
@@ -36,11 +36,11 @@ struct PrimaryButton: View {
                 }
                 Text(title).rsText(.label)
             }
-            .foregroundStyle(RSColor.onAmber)
+            .foregroundStyle(RSColor.onButter)
             .padding(.horizontal, horizontalPadding ?? 0)
             .frame(maxWidth: horizontalPadding == nil ? .infinity : nil)
             .frame(height: height)
-            .background(RSColor.amber, in: Capsule())
+            .background(RSColor.butter, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(PressScaleStyle())

@@ -76,19 +76,21 @@ final class RetrosnapUITests: XCTestCase {
         instant.tap()
         expectButton("Camera: Instant. Change camera")
 
-        // The first photo opens the result.
+        // The first photo opens the darkroom as a blank sheet. Holding it brings the picture up.
         tap("Take photo")
-        expectButton("Take another")
-        expectText("Instant · Just now")
-        expectText("Saved to Photos")
+        let sheet = button("Hold the paper under")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.press(forDuration: 3)
+        tap("Keep this print")
+        expectText("Everything is developed")
         tap("Take another")
 
-        // Back in the camera on the same look; the second photo stays here.
+        // Back in the camera on the same look; the second photo waits, and the red lamp counts it.
         expectButton("Camera: Instant. Change camera")
         tap("Take photo")
-        expectText("Saved · Instant")
-        expectButton("Take photo")
-        XCTAssertFalse(button("Take another").exists)
+        expectText("In the darkroom · Instant")
+        expectButton("Darkroom, 1 waiting")
+        XCTAssertFalse(button("Keep this print").exists)
     }
 
     @MainActor
@@ -124,6 +126,7 @@ final class RetrosnapUITests: XCTestCase {
         instant.tap()
         tap("Flash: auto")
         tap("Take photo")
+        tap("Develop all for me")
         tap("Take another")
         tap("Self-timer off")
 

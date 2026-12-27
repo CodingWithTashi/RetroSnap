@@ -90,7 +90,7 @@ final class ViewerViewModel {
 
     /// Swiping left shows the next (older) photo, right the previous one. Stops at both ends.
     func swiped(_ direction: SwipeDirection) {
-        let all = photos.photos
+        let all = photos.prints
         guard let index = all.firstIndex(where: { $0.id == currentID }) else { return }
         let target = index + (direction == .left ? 1 : -1)
         guard all.indices.contains(target) else { return }

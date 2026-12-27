@@ -67,6 +67,7 @@ nonisolated final class LookRenderer: @unchecked Sendable {
             Self.vector(uniforms.warm),
             CIVector(x: uniforms.flash, y: uniforms.fade, z: uniforms.chroma, w: uniforms.scan),
             CIVector(x: uniforms.vignette, y: uniforms.grain),
+            CIVector(x: uniforms.leak, y: uniforms.leakOpacity),
         ]) ?? image
 
         if let stamp {

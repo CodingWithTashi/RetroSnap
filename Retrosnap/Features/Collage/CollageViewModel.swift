@@ -98,7 +98,7 @@ final class CollageViewModel {
 
     /// Stills only.
     var candidates: [Photo] {
-        photos.photos.filter { !$0.isVideo }
+        photos.prints.filter { !$0.isVideo }
     }
 
     /// 1-based position of a picked photo, nil if it is not picked.

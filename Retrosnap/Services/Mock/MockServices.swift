@@ -36,6 +36,10 @@ final class MockPhotoStore: PhotoStoring {
     func setAdjustments(_ adjustments: PhotoAdjustments, for id: Photo.ID) {
         list.setAdjustments(adjustments, for: id)
     }
+
+    func develop(id: Photo.ID, adjustments: PhotoAdjustments) {
+        list.develop(id: id, adjustments: adjustments)
+    }
 }
 
 /// A camera that "sees" one still scene per lens and delivers its shots at once.
@@ -240,6 +244,23 @@ final class MockPermissionService: PermissionServicing {
     func openSettings() {}
 }
 
+/// Notifications that are allowed as soon as they are asked for and never arrive.
+final class MockNotificationScheduler: NotificationScheduling {
+    private(set) var scheduled: (message: String, date: Date)?
+
+    func requestAccess(completion: @escaping @MainActor (Bool) -> Void) {
+        completion(true)
+    }
+
+    func schedule(title: String, message: String, at date: Date, calendar: Calendar) {
+        scheduled = (message, date)
+    }
+
+    func cancel() {
+        scheduled = nil
+    }
+}
+
 /// Location that is allowed as soon as it is asked for and never has a fix.
 @Observable
 final class MockLocationService: LocationProviding {
@@ -286,5 +307,9 @@ final class InMemorySettingsStore: SettingsStoring {
     var hasDeclinedPhotoLibrary = false
     var hasSeenCameraIntro = false
     var hasTakenFirstPhoto = false
+    var developsByHand = true
+    var printsMade = 0
+    var darkroomReminder = false
+    var hasOfferedReminder = false
 }
 #endif

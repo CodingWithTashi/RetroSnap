@@ -21,6 +21,7 @@ extension AppDependencies {
                 isPosed: scenario.variant == .capture
             ),
             isProcessing: scenario.variant == .processing,
+            darkroom: scenario.darkroom,
             tool: scenario.tool ?? .effect,
             editPreset: scenario.editPreset,
             collageStep: scenario.collageStep,
@@ -77,6 +78,12 @@ extension AppDependencies.Services {
             seed[0] = SeedData.sampleVideo(clock: clock)
         }
 
+        if scenario.screen == .darkroom, scenario.variant != .empty {
+            for index in seed.indices.prefix(4) {
+                seed[index].isUndeveloped = true
+            }
+        }
+
         let availability: CameraAvailability = switch scenario.variant {
         case .denied: .denied
         case .unavailable: .busy
@@ -91,6 +98,8 @@ extension AppDependencies.Services {
         settings.lastCamera = scenario.camera ?? .film
         settings.hasSeenCameraIntro = startsInApp && !scenario.firstRun
         settings.hasTakenFirstPhoto = startsInApp
+        settings.developsByHand = scenario.developsByHand
+        settings.printsMade = scenario.prints
 
         return AppDependencies.Services(
             clock: clock,
@@ -104,6 +113,7 @@ extension AppDependencies.Services {
             clipPlayer: MockClipPlayer(),
             sharing: MockPhotoSharer(toasts: toasts),
             printing: MockPhotoPrinter(),
+            notifications: MockNotificationScheduler(),
             imageLoader: nil,
             viewfinder: nil,
             shotPreview: nil

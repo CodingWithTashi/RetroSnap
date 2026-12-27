@@ -75,4 +75,12 @@ final class AppRouter {
         path = [.result(id)]
         return true
     }
+
+    /// Takes a photo just taken to the darkroom, on the same terms.
+    @discardableResult
+    func showDarkroom(_ id: Photo.ID) -> Bool {
+        guard root == .camera, path.isEmpty else { return false }
+        path = [.darkroom(id)]
+        return true
+    }
 }

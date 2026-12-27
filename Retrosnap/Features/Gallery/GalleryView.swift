@@ -94,11 +94,11 @@ struct GalleryView: View {
                 RSIconView(.camera, size: 20, lineWidth: 2)
                 Text(viewModel.actionTitle).rsText(.labelSmall)
             }
-            .foregroundStyle(primary ? RSColor.onAmber : RSColor.paper)
+            .foregroundStyle(primary ? RSColor.onButter : RSColor.paper)
             .padding(.leading, 18)
             .padding(.trailing, 22)
             .frame(height: 52)
-            .background(primary ? RSColor.amber : Color(hex: 0x26231F, opacity: 0.92), in: Capsule())
+            .background(primary ? RSColor.butter : Color(hex: 0x223029, opacity: 0.92), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(PressScaleStyle())
@@ -108,7 +108,7 @@ struct GalleryView: View {
 
     private var emptyState: some View {
         VStack(spacing: 14) {
-            CSSLinearGradient(degrees: 160, colors: [Color(hex: 0x3A322A), Color(hex: 0x1F1B17)])
+            CSSLinearGradient(degrees: 160, colors: [Color(hex: 0x33443B), Color(hex: 0x18231E)])
                 .padding(EdgeInsets(top: 9, leading: 9, bottom: 32, trailing: 9))
                 .frame(width: 120, height: 146)
                 .background(RSColor.printFrame, in: RoundedRectangle(cornerRadius: 8))
@@ -120,7 +120,7 @@ struct GalleryView: View {
                 .rsText(.heading)
                 .foregroundStyle(RSColor.paper)
                 .padding(.top, 14)
-            Text("Your shots land here the moment you take\nthem.")
+            Text("Your prints hang here once you have\ndeveloped them.")
                 .rsText(.bodySmall.lineHeight(1.4).multiline())
                 .foregroundStyle(RSColor.secondaryText)
                 .multilineTextAlignment(.center)

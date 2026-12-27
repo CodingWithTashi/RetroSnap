@@ -13,6 +13,8 @@ nonisolated enum Route: Hashable, Sendable {
     /// The full-screen camera picker (design option 1b).
     case cameraCarousel
     case result(Photo.ID)
+    /// The sheet to start with, or nil for the one that has waited longest.
+    case darkroom(Photo.ID?)
     case gallery
     /// The photo the viewer opens on; paging happens inside the viewer.
     case viewer(Photo.ID)

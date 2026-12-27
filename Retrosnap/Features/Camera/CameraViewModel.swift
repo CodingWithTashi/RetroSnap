@@ -151,7 +151,38 @@ final class CameraViewModel {
 
     /// The newest shot, shown in the gallery button.
     var lastPhoto: Photo? {
-        photos.photos.first
+        photos.prints.first
+    }
+
+    /// The films this person can use, in the strip's order.
+    var cameras: [CameraStyle] {
+        CameraStyle.unlocked(byPrints: settings.printsMade)
+    }
+
+    /// What is written across a film that has not been earned yet; nil once it can be used.
+    func lockedText(for camera: CameraStyle) -> String? {
+        let left = camera.printsNeeded - settings.printsMade
+        guard left > 0 else { return nil }
+        return left == 1 ? "1 more print" : "\(left) more prints"
+    }
+
+    /// The photo being taken will wait in the darkroom instead of going to the gallery.
+    var sendsToDarkroom: Bool {
+        mode == .photo && settings.developsByHand
+    }
+
+    /// Sheets waiting to be developed.
+    var waitingCount: Int {
+        photos.waitingSheets.count
+    }
+
+    /// The mechanical counter on the camera body: every print made with it.
+    var counterText: String {
+        String(format: "No. %03d", settings.printsMade)
+    }
+
+    var darkroomLabel: String {
+        waitingCount == 0 ? "Darkroom" : "Darkroom, \(waitingCount) waiting"
     }
 
     var shutterAppearance: ShutterAppearance {
@@ -257,11 +288,16 @@ final class CameraViewModel {
     /// Swiping left goes to the next camera, right to the previous one, wrapping at the ends.
     func viewfinderSwiped(_ direction: SwipeDirection) {
         guard block == nil else { return }
-        pick(style.stepped(by: direction == .left ? 1 : -1))
+        pick(style.stepped(by: direction == .left ? 1 : -1, in: cameras))
     }
 
     func pick(_ newStyle: CameraStyle) {
         guard !isRecording else { return }
+        if let locked = lockedText(for: newStyle) {
+            feedback.haptic(.tick)
+            toasts.show("\(locked) for \(newStyle.name)")
+            return
+        }
         feedback.haptic(.soft)
         isStripOpen = false
         endFirstRun()
@@ -273,6 +309,7 @@ final class CameraViewModel {
 
     func pickFromCarousel(_ newStyle: CameraStyle) {
         pick(newStyle)
+        guard style == newStyle else { return }
         router.returnToCamera()
     }
 
@@ -287,7 +324,7 @@ final class CameraViewModel {
         camera.zoom.title
     }
 
-    /// Anything but the main lens's own view; the button shows it in amber.
+    /// Anything but the main lens's own view; the button shows it in butter.
     var isZoomed: Bool {
         !camera.zoom.isAtRest
     }
@@ -478,8 +515,13 @@ final class CameraViewModel {
             toasts.show("Couldn’t save the photo")
             return
         }
+        var photo = photo
+        photo.isUndeveloped = settings.developsByHand
         photos.add(photo)
-        saver.save(photo)
+        // A sheet goes to the Photos library once it has been made into a print.
+        if !photo.isUndeveloped {
+            saver.save(photo)
+        }
         storage.refresh()
 
         settings.hasTakenFirstPhoto = true
@@ -488,7 +530,7 @@ final class CameraViewModel {
             review.photoID = photo.id
             showIfReady(review)
         } else {
-            toasts.show("Saved · \(photo.camera.name)")
+            toasts.show(photo.isUndeveloped ? "In the darkroom · \(photo.camera.name)" : "Saved · \(photo.camera.name)")
         }
     }
 
@@ -497,7 +539,11 @@ final class CameraViewModel {
     private func showIfReady(_ review: Review) {
         guard review === self.review, review.hasFlownIn, let id = review.photoID else { return }
         self.review = nil
-        router.showResult(id)
+        if photos.photo(id: id)?.isUndeveloped == true {
+            router.showDarkroom(id)
+        } else {
+            router.showResult(id)
+        }
     }
 
     private func toggleRecording() {
@@ -537,6 +583,13 @@ final class CameraViewModel {
         guard !isRecording else { return }
         cancelPendingWork()
         router.push(.gallery)
+    }
+
+    func darkroomTapped() {
+        guard !isRecording else { return }
+        feedback.haptic(.tick)
+        cancelPendingWork()
+        router.push(.darkroom(nil))
     }
 
     private func cancelPendingWork() {

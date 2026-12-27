@@ -17,6 +17,7 @@ final class AppDependencies {
         let clipPlayer: any ClipPlaying
         let sharing: any PhotoSharing
         let printing: any PhotoPrinting
+        let notifications: any NotificationScheduling
         /// Decodes the library's files for the screen; nil while the library is in memory.
         let imageLoader: PhotoImageLoader?
         /// The camera's frames for the viewfinder; nil while the camera shows a still scene.
@@ -29,6 +30,7 @@ final class AppDependencies {
     struct Boards {
         var camera = CameraViewModel.Preset()
         var isProcessing = false
+        var darkroom = DarkroomViewModel.Preset()
         var tool = EditTool.effect
         var editPreset: PhotoAdjustments?
         var collageStep = 1
@@ -43,6 +45,7 @@ final class AppDependencies {
     let router: AppRouter
     let toasts: ToastCenter
     let dayLabeler: DayLabeler
+    let darkroomReminder: DarkroomReminder
     let onboarding: OnboardingViewModel
     /// The camera is the permanent root, so its view model lives as long as the app.
     let cameraViewModel: CameraViewModel
@@ -79,6 +82,10 @@ final class AppDependencies {
             exporter: services.exporter, permissions: services.permissions, settings: services.settings, toasts: toasts
         )
         feedback = FeedbackCenter(output: SystemFeedback(), settings: services.settings)
+        darkroomReminder = DarkroomReminder(
+            settings: services.settings, photos: services.photos, notifications: services.notifications,
+            clock: services.clock, toasts: toasts
+        )
         onboarding = OnboardingViewModel(router: router, permissions: services.permissions, settings: services.settings)
         cameraViewModel = CameraViewModel(
             config: config, photos: services.photos, camera: services.camera, permissions: services.permissions,
@@ -93,6 +100,16 @@ final class AppDependencies {
         ResultViewModel(
             photoID: photoID, photos: services.photos, saver: saver, sharing: services.sharing, router: router,
             toasts: toasts, scheduler: scheduler, dayLabeler: dayLabeler, isProcessing: boards.isProcessing
+        )
+    }
+
+    func makeDarkroomViewModel(photoID: Photo.ID?) -> DarkroomViewModel {
+        DarkroomViewModel(
+            photoID: photoID, photos: services.photos, settings: services.settings, saver: saver, feedback: feedback,
+            router: router, toasts: toasts, scheduler: scheduler, dayLabeler: dayLabeler, reminder: darkroomReminder,
+            // About one sheet in five.
+            drawLeak: { Int.random(in: 1...5) == 1 ? Int.random(in: PhotoAdjustments.leaks) : 0 },
+            preset: boards.darkroom
         )
     }
 
@@ -132,7 +149,7 @@ final class AppDependencies {
     func makeSettingsViewModel() -> SettingsViewModel {
         SettingsViewModel(
             settings: services.settings, storage: services.storage, location: services.location,
-            permissions: services.permissions, saver: saver, links: config.links,
+            permissions: services.permissions, saver: saver, reminder: darkroomReminder, links: config.links,
             openLink: { ExternalLink.open($0, completion: $1) }, router: router, toasts: toasts
         )
     }
@@ -172,6 +189,7 @@ extension AppDependencies.Services {
             clipPlayer: ClipPlayer(folder: folder),
             sharing: PhotoShareSheet(exporter: exporter, toasts: toasts),
             printing: AirPrinter(exporter: exporter, settings: settings),
+            notifications: LiveNotificationScheduler(),
             imageLoader: loader,
             viewfinder: viewfinder,
             shotPreview: shotPreview

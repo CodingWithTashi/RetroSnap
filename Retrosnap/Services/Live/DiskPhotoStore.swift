@@ -84,6 +84,11 @@ final class DiskPhotoStore: PhotoStoring {
         saveIndex()
     }
 
+    func develop(id: Photo.ID, adjustments: PhotoAdjustments) {
+        list.develop(id: id, adjustments: adjustments)
+        saveIndex()
+    }
+
     // MARK: Disk
 
     private func saveIndex() {

@@ -86,7 +86,7 @@ struct RSSwitch: View {
 
     var body: some View {
         Capsule()
-            .fill(isOn ? RSColor.amber : RSColor.toggleOff)
+            .fill(isOn ? RSColor.butter : RSColor.toggleOff)
             .frame(width: 51, height: 31)
             .overlay(alignment: .leading) {
                 Circle()

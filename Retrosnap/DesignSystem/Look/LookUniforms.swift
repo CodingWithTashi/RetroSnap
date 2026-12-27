@@ -38,6 +38,9 @@ nonisolated struct LookUniforms: Hashable, Sendable {
     let scan: Double
     let vignette: Double
     let grain: Double
+    /// Which light leak, and how strong.
+    let leak: Double
+    let leakOpacity: Double
     let brightness: Double
     let contrast: Double
 
@@ -51,6 +54,8 @@ nonisolated struct LookUniforms: Hashable, Sendable {
         scan = model.scanOpacity
         vignette = model.vignetteOpacity
         grain = model.grainOpacity
+        leak = Double(model.leak)
+        leakOpacity = model.leakOpacity
         brightness = model.brightness
         contrast = model.contrast
     }

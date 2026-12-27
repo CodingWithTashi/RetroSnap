@@ -37,6 +37,8 @@ struct TestWorld {
     let permissions = MockPermissionService(photoLibraryAccess: .granted)
     let storage = MockStorageMonitor()
     let settings = InMemorySettingsStore()
+    let notifications = MockNotificationScheduler()
+    let reminder: DarkroomReminder
     let feedbackSpy = FeedbackSpy()
     let feedback: FeedbackCenter
     let exporter = MockPhotoExporter()
@@ -50,12 +52,17 @@ struct TestWorld {
     let sharing: MockPhotoSharer
 
     init(photos seed: [Photo]? = nil, path: [Route] = []) {
+        // Shots are finished as they are taken; the darkroom's own tests turn this back on.
+        settings.developsByHand = false
         photos = MockPhotoStore(photos: seed ?? SeedData.photos(clock: clock))
         camera = MockCameraService(clock: clock)
         feedback = FeedbackCenter(output: feedbackSpy, settings: settings)
         router = AppRouter(root: .camera, path: path)
         toasts = ToastCenter(scheduler: scheduler)
         saver = PhotosSaver(exporter: exporter, permissions: permissions, settings: settings, toasts: toasts)
+        reminder = DarkroomReminder(
+            settings: settings, photos: photos, notifications: notifications, clock: clock, toasts: toasts
+        )
         sharing = MockPhotoSharer(toasts: toasts)
     }
 

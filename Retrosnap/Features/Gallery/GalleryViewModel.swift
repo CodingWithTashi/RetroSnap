@@ -23,7 +23,7 @@ final class GalleryViewModel {
 
     /// Photos grouped by day, newest day first; inside a day they keep library order.
     var sections: [GallerySection] {
-        let grouped = Dictionary(grouping: photos.photos) { dayLabeler.startOfDay($0.capturedAt) }
+        let grouped = Dictionary(grouping: photos.prints) { dayLabeler.startOfDay($0.capturedAt) }
         return grouped.keys.sorted(by: >).map { day in
             let items = grouped[day] ?? []
             return GallerySection(id: day, title: dayLabeler.label(for: day), countText: "\(items.count)", photos: items)
@@ -31,7 +31,7 @@ final class GalleryViewModel {
     }
 
     var isEmpty: Bool {
-        photos.photos.isEmpty
+        photos.prints.isEmpty
     }
 
     /// The floating button: a quiet way back to the camera, or the one primary action when there is nothing here.

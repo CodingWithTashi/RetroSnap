@@ -22,7 +22,7 @@ struct ToastView: View {
         .frame(height: 44)
         .background {
             Capsule().fill(.ultraThinMaterial)
-            Capsule().fill(Color(hex: 0x26231F, opacity: 0.92))
+            Capsule().fill(Color(hex: 0x223029, opacity: 0.92))
         }
         .compositingGroup()
         .shadow(color: .black.opacity(0.4), radius: 15, y: 10)

@@ -99,11 +99,34 @@ static float rs_linearToSRGB(float v) {
     return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
 }
 
+// MARK: Light leaks
+
+// Light that got into the box while the print was made, screened over the picture.
+// leak: which one (1 a flare from the right edge, 2 a glow in the lower left corner, 3 a streak down
+// the left third), and its opacity.
+static float3 rs_lightLeak(float3 c, float2 uv, float2 leak) {
+    int kind = int(leak.x);
+    if (kind == 0 || leak.y <= 0.0) { return c; }
+    float amount = 0.0;
+    if (kind == 1) {
+        float edge = 0.62 + 0.10 * sin(uv.y * 4.0 + 0.6);
+        amount = smoothstep(edge, 1.08, uv.x);
+    } else if (kind == 2) {
+        amount = 1.0 - smoothstep(0.05, 0.85, length((uv - float2(0.0, 1.0)) * float2(1.0, 1.25)));
+    } else {
+        float centre = 0.30 + 0.07 * uv.y;
+        amount = 0.8 * (1.0 - smoothstep(0.0, 0.17, abs(uv.x - centre))) * (0.55 + 0.45 * uv.y);
+    }
+    // Red where it is thin, through orange to pale yellow where it burned in.
+    float3 light = amount * mix(float3(1.0, 0.16, 0.04), float3(1.0, 0.80, 0.42), amount);
+    return mix(c, rs_screen(c, light), leak.y);
+}
+
 // MARK: Look layers
 
 // p: the point inside the photo box, from its top-left corner. size: the box. tint/warm: rgb + opacity.
 // fx: flash, fade, chroma, scanline opacities. fx2: vignette, grain opacities.
-static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 warm, float4 fx, float2 fx2) {
+static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak) {
     float2 uv = p / size;
 
     // Tint, overlay.
@@ -140,6 +163,8 @@ static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 w
         c = mix(c, float3(0.07843137, 0.03921569, 0.0), a * fx2.x);
     }
 
+    c = rs_lightLeak(c, uv, leak);
+
     // Warmth slider, soft-light.
     c = mix(c, rs_softLight(c, warm.rgb), warm.a);
 
@@ -174,11 +199,11 @@ static float3 rs_adjust(float3 c, float brightness, float contrast) {
 
 // bounds: the photo box.
 [[ stitchable ]] half4 rsOverlays(float2 position, half4 color, float4 bounds,
-                                  float4 tint, float4 warm, float4 fx, float2 fx2) {
+                                  float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak) {
     if (color.a <= 0.0h) { return color; }
     float alpha = float(color.a);
     float2 size = max(bounds.zw, float2(1.0));
-    float3 c = rs_overlays(float3(color.rgb) / alpha, position - bounds.xy, size, tint, warm, fx, fx2);
+    float3 c = rs_overlays(float3(color.rgb) / alpha, position - bounds.xy, size, tint, warm, fx, fx2, leak);
     return half4(half3(c * alpha), color.a);
 }
 
@@ -201,12 +226,12 @@ static float3 rs_adjust(float3 c, float brightness, float contrast) {
 // size: the photo box in points. scale: pixels per point, so grain, scanlines and gradients keep the
 // size they have on screen. Core Image counts rows from the bottom; the look counts them from the top.
 [[ stitchable ]] float4 rsOverlaysKernel(coreimage::sample_t color, float2 size, float scale,
-                                         float4 tint, float4 warm, float4 fx, float2 fx2,
+                                         float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak,
                                          coreimage::destination destination) {
     if (color.a <= 0.0) { return color; }
     float2 pixel = destination.coord();
     float2 p = float2(pixel.x / scale, size.y - pixel.y / scale);
-    float3 c = rs_overlays(color.rgb / color.a, p, size, tint, warm, fx, fx2);
+    float3 c = rs_overlays(color.rgb / color.a, p, size, tint, warm, fx, fx2, leak);
     return float4(c * color.a, color.a);
 }
 

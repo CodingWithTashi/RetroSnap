@@ -99,7 +99,7 @@ struct PhotoLookView: View {
                 .foregroundStyle(RSColor.paper)
                 .offset(x: diameter * 0.03)
             Text(duration)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold, design: .serif))
                 .foregroundStyle(RSColor.paper)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)

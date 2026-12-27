@@ -12,7 +12,7 @@ import Foundation
 nonisolated struct LaunchScenario: Equatable, Sendable {
     enum Screen: String, Sendable {
         case welcome, how, permCam, permLib
-        case camera, carousel, result, gallery, viewer, edit, collage, print, settings
+        case camera, carousel, result, darkroom, gallery, viewer, edit, collage, print, settings
         /// Debug-only design system pages.
         case catalog, look
     }
@@ -36,6 +36,12 @@ nonisolated struct LaunchScenario: Equatable, Sendable {
     var firstRun = false
     var sheet = false
     var collageStep = 1
+    /// The darkroom with a sheet part way through: `-rsDevelop 0.5`, and `-rsLifted 1` with the light on.
+    var darkroom = DarkroomViewModel.Preset()
+    /// How many prints have been made, which decides the films there are to use.
+    var prints = 0
+    /// Photos wait in the darkroom; `-rsByHand 0` finishes them as they are taken.
+    var developsByHand = true
     var tool: EditTool?
     var editPreset: PhotoAdjustments?
     var photoID: Photo.ID?
@@ -65,6 +71,12 @@ nonisolated struct LaunchScenario: Equatable, Sendable {
         firstRun = isOn("-rsFirstRun")
         sheet = isOn("-rsSheet")
         collageStep = min(3, max(1, value("-rsCollageStep").flatMap(Int.init) ?? 1))
+        darkroom = DarkroomViewModel.Preset(
+            level: value("-rsDevelop").flatMap(Double.init), isLifted: isOn("-rsLifted"),
+            leak: value("-rsLeak").flatMap(Int.init) ?? 0
+        )
+        prints = value("-rsPrints").flatMap(Int.init) ?? 0
+        developsByHand = value("-rsByHand") != "0"
         tool = value("-rsTool").flatMap(EditTool.init(rawValue:))
         editPreset = value("-rsEdit").map(Self.adjustments(from:))
         photoID = value("-rsPhoto")
@@ -104,6 +116,8 @@ nonisolated struct LaunchScenario: Equatable, Sendable {
             return (.camera, [.cameraCarousel])
         case .gallery:
             return (.camera, [.gallery])
+        case .darkroom:
+            return (.camera, [.darkroom(photoID)])
         case .settings:
             return (.camera, [.gallery, .settings])
         case .result:

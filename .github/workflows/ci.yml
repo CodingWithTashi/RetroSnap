@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   test:
@@ -32,14 +32,21 @@ jobs:
           print(max(found)[2])')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
-      - name: Build and run the unit tests
+      - name: Build and run the tests
         run: |
           set -o pipefail
           xcodebuild test -project Retrosnap.xcodeproj -scheme Retrosnap \
             -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
-            -only-testing:RetrosnapTests CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: unre|✘|Test run|TEST|BUILD" 
+            CODE_SIGNING_ALLOWED=NO > build.log 2>&1
+      - name: Say what failed
+        if: failure()
+        run: |
+          # One annotation holds it all, so it can be read on the pull request without opening the log.
+          grep -E "error:|✘|Fatal error|Testing failed|BUILD FAILED" build.log | sort -u | cut -c1-400 | head -60 > failures.txt || true
+          [ -s failures.txt ] || tail -30 build.log > failures.txt
+          cat failures.txt
+          python3 -c 'print("::error title=Tests::" + open("failures.txt").read().replace("%", "%25").replace("\n", "%0A"))'
       - name: Screenshots
-        if: success()
         run: .github/scripts/screenshots.sh "$UDID" build/Build/Products/Debug-iphonesimulator/Retrosnap.app
       - uses: actions/upload-artifact@v4
         if: always()
@@ -47,4 +54,15 @@ jobs:
           name: results
           path: |
             build.log
-            screenshots
+            docs/screenshots
+      # TEMPORARY: the pictures are looked at from the branch while the redesign is being worked on.
+      - name: Keep the screenshots on this branch
+        if: always() && github.ref == 'refs/heads/claude/project-thread-my19az'
+        run: |
+          [ -d docs/screenshots ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git commit -m "Update the screenshots" || exit 0
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

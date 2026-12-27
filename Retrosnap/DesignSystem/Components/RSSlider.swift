@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A slider drawn to look the same on every iOS version: thin track, amber up to the thumb, white round thumb.
+/// A slider drawn to look the same on every iOS version: thin track, butter up to the thumb, white round thumb.
 struct RSSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -20,7 +20,7 @@ struct RSSlider: View {
                     .fill(RSColor.toggleOff)
                     .frame(height: track)
                 Capsule()
-                    .fill(RSColor.amber)
+                    .fill(RSColor.butter)
                     .frame(width: max(track, center), height: track)
                 Circle()
                     .fill(.white)

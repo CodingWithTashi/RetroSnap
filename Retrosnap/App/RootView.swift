@@ -37,8 +37,14 @@ struct RootView: View {
             .animation(.easeInOut(duration: 0.3), value: app.router.root)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            switch phase {
+            case .active:
                 app.cameraViewModel.becameActive()
+                app.darkroomReminder.appOpened()
+            case .background:
+                app.darkroomReminder.appLeft()
+            default:
+                break
             }
         }
         .environment(\.photoImageLoader, app.services.imageLoader)
@@ -52,6 +58,8 @@ struct RootView: View {
         switch route {
         case .result(let id):
             ResultView(viewModel: app.makeResultViewModel(photoID: id))
+        case .darkroom(let id):
+            DarkroomView(viewModel: app.makeDarkroomViewModel(photoID: id))
         case .gallery:
             GalleryView(viewModel: app.makeGalleryViewModel())
         case .viewer(let id):

@@ -54,10 +54,11 @@ struct FormattingTests {
     }
 
     @Test func cameraStepsWrapAroundBothEnds() {
-        #expect(CameraStyle.film.stepped(by: 1) == .disposable)
-        #expect(CameraStyle.camcorder.stepped(by: 1) == .film)
-        #expect(CameraStyle.film.stepped(by: -1) == .camcorder)
-        #expect(CameraStyle.instant.stepped(by: -1) == .disposable)
+        let five: [CameraStyle] = [.film, .disposable, .instant, .digicam, .camcorder]
+        #expect(CameraStyle.film.stepped(by: 1, in: five) == .disposable)
+        #expect(CameraStyle.camcorder.stepped(by: 1, in: five) == .film)
+        #expect(CameraStyle.film.stepped(by: -1, in: five) == .camcorder)
+        #expect(CameraStyle.instant.stepped(by: -1, in: five) == .disposable)
     }
 
     @Test func stripSubtitleIsTheFirstSentence() {

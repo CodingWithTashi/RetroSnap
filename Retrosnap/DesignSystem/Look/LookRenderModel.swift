@@ -14,6 +14,8 @@ nonisolated struct LookRenderModel: Hashable, Sendable {
     let scanOpacity: Double
     let vignetteOpacity: Double
     let grainOpacity: Double
+    let leak: Int
+    let leakOpacity: Double
     let warmHex: UInt32
     let warmOpacity: Double
     let brightness: Double
@@ -37,6 +39,8 @@ nonisolated struct LookRenderModel: Hashable, Sendable {
         scanOpacity = look.scan * strength
         vignetteOpacity = look.vignette * strength
         grainOpacity = min(1, look.grain * grainScale * (0.4 + 0.6 * strength))
+        leak = adjustments.leak
+        leakOpacity = adjustments.leak == 0 ? 0 : strength
         warmHex = adjustments.warmth >= 0 ? 0xFF8A00 : 0x2F6BFF
         warmOpacity = Double(abs(adjustments.warmth)) / 100
         brightness = 1 + Double(adjustments.exposure) / 100
