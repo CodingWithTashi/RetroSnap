@@ -2,8 +2,9 @@ import CoreImage
 import Testing
 @testable import Retrosnap
 
-/// The look as Core Image draws it for files. Expected colours are worked by hand from the W3C filter
-/// and blend formulas the design uses, on a flat picture so that only the maths is under test.
+/// The look as Core Image draws it for files. Expected colours are worked out from the formulas in
+/// `RetroLook.metal`, on a flat picture so that only the maths is under test: a flat picture's glow is
+/// flat too, and its middle is far from the vignette.
 @MainActor
 struct LookRendererTests {
     private let renderer: LookRenderer
@@ -29,16 +30,87 @@ struct LookRendererTests {
         #expect(renderer.context.pixel(of: image, x: 0, y: 0).isClose(to: Pixel(red: 200, green: 120, blue: 40), tolerance: 1))
     }
 
-    @Test func filmRunsItsFilterChainThenItsTint() {
+    @Test func filmDevelopsThePictureThenTintsIt() {
         let noGrain = PhotoAdjustments(intensity: 100, grain: 0)
         let image = renderer.render(orange, model: model(.film, noGrain), scale: 1)
-        #expect(centre(image).isClose(to: Pixel(red: 237, green: 135, blue: 47)))
+        #expect(centre(image).isClose(to: Self.filmOrange))
     }
 
     @Test func effectStrengthBlendsTheLookWithTheOriginal() {
         let half = PhotoAdjustments(intensity: 50, grain: 0)
         let image = renderer.render(orange, model: model(.film, half), scale: 1)
-        #expect(centre(image).isClose(to: Pixel(red: 220, green: 127, blue: 44)))
+        #expect(centre(image).isClose(to: Pixel(red: 219, green: 123, blue: 37)))
+    }
+
+    /// The fixtures' orange as the 35mm film prints it, with no grain.
+    static let filmOrange = Pixel(red: 237, green: 125, blue: 34)
+
+    // MARK: The film's response
+
+    @Test func aFilmNeverPrintsPureBlackAndItsWhiteIsItsPaper() {
+        let noGrain = PhotoAdjustments(intensity: 100, grain: 0)
+        let black = CIImage.flat(red: 0, green: 0, blue: 0, width: 30, height: 40)
+        let white = CIImage.flat(red: 1, green: 1, blue: 1, width: 30, height: 40)
+        // 35mm: a little blue left in the shadows, and warm paper.
+        let shadow = centre(renderer.render(black, model: model(.film, noGrain), scale: 1))
+        #expect(shadow.isClose(to: Pixel(red: 9, green: 12, blue: 18)))
+        let light = centre(renderer.render(white, model: model(.film, noGrain), scale: 1))
+        #expect(light.isClose(to: Pixel(red: 255, green: 249, blue: 232)))
+        // A tintype has no white brighter than dull metal, and an instant print's black is milky.
+        #expect(centre(renderer.render(white, model: model(.tintype, noGrain), scale: 1)).red < 230)
+        #expect(centre(renderer.render(black, model: model(.instant, noGrain), scale: 1)).blue > 25)
+    }
+
+    @Test func aPlateSeesBlueAndARedFilterSeesRed() {
+        let noGrain = PhotoAdjustments(intensity: 100, grain: 0)
+        let red = CIImage.flat(red: 0.8, green: 0.2, blue: 0.2, width: 30, height: 40)
+        let blue = CIImage.flat(red: 0.2, green: 0.2, blue: 0.8, width: 30, height: 40)
+        func brightness(_ picture: CIImage, _ camera: CameraStyle) -> Int {
+            centre(renderer.render(picture, model: model(camera, noGrain), scale: 1)).green
+        }
+        #expect(brightness(blue, .tintype) > brightness(red, .tintype) + 30)
+        #expect(brightness(red, .nocturne) > brightness(blue, .nocturne) + 30)
+    }
+
+    @Test func lightSpreadsFromALampIntoTheDarkBesideItAndIsRed() {
+        // A white square in the dark, 60 points wide in the middle of a 300 x 400 picture.
+        let dark = CIImage.flat(red: 0, green: 0, blue: 0, width: 300, height: 400)
+        let lamp = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: CGRect(x: 120, y: 170, width: 60, height: 60))
+        let noGrain = PhotoAdjustments(intensity: 100, grain: 0)
+        let image = renderer.render(lamp.composited(over: dark), model: model(.nightBus, noGrain), scale: 1)
+        // Three points outside the square's left edge, and well away from it on the same row.
+        let beside = renderer.context.pixel(of: image, x: 117, y: 200)
+        let away = renderer.context.pixel(of: image, x: 60, y: 200)
+        #expect(beside.red > away.red + 20)
+        #expect(beside.red - away.red > beside.blue - away.blue + 15)
+    }
+
+    // MARK: Grain
+
+    private func reds(_ image: CIImage, in region: CGRect? = nil) -> [Int] {
+        renderer.context.pixels(of: image, in: region ?? image.extent).map(\.red)
+    }
+
+    @Test func grainShowsMostInTheMidTones() {
+        func spread(_ level: Double) -> Int {
+            let flat = CIImage.flat(red: level, green: level, blue: level, width: 120, height: 120)
+            let looked = renderer.render(flat, model: model(.nocturne, PhotoAdjustments(intensity: 100, grain: 100)), scale: 1)
+            // The middle of the picture, where the vignette has not begun.
+            let levels = reds(looked, in: CGRect(x: 40, y: 40, width: 40, height: 40))
+            return (levels.max() ?? 0) - (levels.min() ?? 0)
+        }
+        #expect(spread(0.5) > 40)
+        #expect(spread(0.5) > spread(0.97) * 2)
+    }
+
+    @Test func everyFrameOfAClipHasGrainOfItsOwn() {
+        let grey = CIImage.flat(red: 0.5, green: 0.5, blue: 0.5, width: 40, height: 40)
+        let grainy = model(.nocturne, PhotoAdjustments(intensity: 100, grain: 100))
+        let first = reds(renderer.render(grey, model: grainy, scale: 1, frame: 0))
+        let again = reds(renderer.render(grey, model: grainy, scale: 1, frame: 0))
+        let second = reds(renderer.render(grey, model: grainy, scale: 1, frame: 1))
+        #expect(first == again)
+        #expect(first != second)
     }
 
     @Test func lightAndContrastAreTheCSSFilters() {
@@ -74,7 +146,7 @@ struct LookRendererTests {
         let big = CIImage.flat(red: 200.0 / 255, green: 120.0 / 255, blue: 40.0 / 255, width: 90, height: 120)
         let image = renderer.render(big, model: model(.film, PhotoAdjustments(intensity: 100, grain: 0)), scale: 3)
         #expect(image.extent == big.extent)
-        #expect(centre(image).isClose(to: Pixel(red: 237, green: 135, blue: 47)))
+        #expect(centre(image).isClose(to: Self.filmOrange))
         let small = renderer.render(orange, model: model(.film, PhotoAdjustments(intensity: 100, grain: 0)), scale: 1)
         #expect(renderer.context.pixel(of: image, x: 1, y: 1).isClose(to: renderer.context.pixel(of: small, x: 0, y: 0), tolerance: 6))
     }
@@ -149,7 +221,8 @@ struct LookRendererTests {
         toned.tone = tone
         let plain = centre(renderer.render(grey, model: model(.nocturne, clean), scale: 1))
         let pixel = centre(renderer.render(grey, model: model(.nocturne, toned), scale: 1))
-        #expect(plain.red == plain.blue)
+        // A plain black-and-white print is all but neutral: its paper is a touch warm.
+        #expect(abs(plain.red - plain.blue) <= 3)
         switch tone {
         case .sepia, .copper: #expect(pixel.red > pixel.blue + 20)
         case .selenium: #expect(pixel.red > pixel.green + 8)

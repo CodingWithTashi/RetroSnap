@@ -69,6 +69,6 @@ struct TestWorld {
     }
 
     func photo(_ id: String, camera: CameraStyle = .film, video seconds: Int? = nil) -> Photo {
-        Photo(id: id, image: .photo(1011), camera: camera, capturedAt: clock.now, videoSeconds: seconds)
+        Photo(id: id, image: .photo(.lake), camera: camera, capturedAt: clock.now, videoSeconds: seconds)
     }
 }

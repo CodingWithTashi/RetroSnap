@@ -22,7 +22,7 @@ final class DiskPhotoStoreTests {
     }
 
     private func photo(_ id: String, camera: CameraStyle = .film) -> Photo {
-        Photo(id: id, image: .photo(1011), camera: camera, capturedAt: clock.now)
+        Photo(id: id, image: .photo(.lake), camera: camera, capturedAt: clock.now)
     }
 
     /// A shot with its original and thumbnail on disk, as the camera leaves it.
@@ -54,7 +54,7 @@ final class DiskPhotoStoreTests {
         #expect(next.photos.map(\.id) == ["b", "a"])
         #expect(next.photo(id: "b")?.image == .file(full: "b.heic", thumbnail: "b-thumb.jpg"))
         #expect(next.photo(id: "b")?.camera == .instant)
-        #expect(next.photo(id: "a")?.image == .photo(1011))
+        #expect(next.photo(id: "a")?.image == .photo(.lake))
         #expect(next.photo(id: "a")?.capturedAt == clock.now)
     }
 

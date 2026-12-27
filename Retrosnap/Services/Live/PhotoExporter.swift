@@ -247,10 +247,10 @@ final class PhotoExporter: PhotoExporting {
 
             let composition = try await AVMutableVideoComposition.videoComposition(with: asset) { request in
                 let frame = request.sourceImage
-                request.finish(
-                    with: renderer.render(frame, model: model, scale: layout.scale, stamp: stamp).cropped(to: frame.extent),
-                    context: renderer.context
-                )
+                // Film grain is different on every frame. The count wraps so it stays a small whole number.
+                let count = Int((request.compositionTime.seconds * 30).rounded()) % 4096
+                let looked = renderer.render(frame, model: model, scale: layout.scale, stamp: stamp, frame: max(0, count))
+                request.finish(with: looked.cropped(to: frame.extent), context: renderer.context)
             }
             // A file of its own for every bake: the same clip can be baked for Photos and for sharing at once.
             let movie = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)-baked.mov")

@@ -14,7 +14,8 @@ nonisolated final class LookRenderer: @unchecked Sendable {
     /// Works in gamma-encoded sRGB like the screen and the design's CSS, not in Core Image's linear default.
     let context: CIContext
     private let colorSpace: CGColorSpace
-    private let filterChain: CIColorKernel
+    private let glowSource: CIColorKernel
+    private let develop: CIColorKernel
     private let overlays: CIColorKernel
     private let adjust: CIColorKernel
 
@@ -23,7 +24,8 @@ nonisolated final class LookRenderer: @unchecked Sendable {
               let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
         else { throw Failure.missingShaderLibrary }
         let library = try Data(contentsOf: url)
-        filterChain = try CIColorKernel(functionName: "rsFilterChainKernel", fromMetalLibraryData: library)
+        glowSource = try CIColorKernel(functionName: "rsGlowSourceKernel", fromMetalLibraryData: library)
+        develop = try CIColorKernel(functionName: "rsDevelopKernel", fromMetalLibraryData: library)
         overlays = try CIColorKernel(functionName: "rsOverlaysKernel", fromMetalLibraryData: library)
         adjust = try CIColorKernel(functionName: "rsAdjustKernel", fromMetalLibraryData: library)
         context = CIContext(options: [.workingColorSpace: colorSpace, .cacheIntermediates: false])
@@ -38,26 +40,24 @@ nonisolated final class LookRenderer: @unchecked Sendable {
         )
     }
 
-    /// The photo with its look: the filtered picture at the effect strength over the plain one, the
-    /// tint/flash/fade/bleed/scanline/vignette/warmth/grain layers, the places rubbed darker, the stamp,
-    /// then Light and Contrast.
+    /// The photo with its look: the picture as the film develops it, at the effect strength over the plain
+    /// one, then the tint/flash/fade/bleed/scanline/vignette/warmth/grain layers, the places rubbed darker,
+    /// the stamp, then Light and Contrast.
     /// - Parameters:
     ///   - photo: The picture upright, with its bottom-left corner at zero.
     ///   - scale: Pixels per point.
     ///   - stamp: The date or tape text already drawn at the photo's size.
-    func render(_ photo: CIImage, model: LookRenderModel, scale: CGFloat, stamp: CIImage? = nil) -> CIImage {
+    ///   - frame: Which frame of a clip this is, so that every frame has grain of its own. 0 for a photo.
+    func render(
+        _ photo: CIImage, model: LookRenderModel, scale: CGFloat, stamp: CIImage? = nil, frame: Int = 0
+    ) -> CIImage {
         let extent = photo.extent
         let uniforms = LookUniforms(model)
         var image = photo
 
         if model.lookOpacity > 0 {
-            var filtered = photo
-            if model.blurRadius > 0 {
-                filtered = photo.clampedToExtent().applyingGaussianBlur(sigma: model.blurRadius * scale).cropped(to: extent)
-            }
-            let operations = uniforms.operations.map { CIVector(x: $0.kind, y: $0.amount) }
-            filtered = filterChain.apply(extent: extent, arguments: [filtered] + operations) ?? filtered
-            image = model.lookOpacity < 1 ? Self.blend(filtered, over: photo, opacity: model.lookOpacity) : filtered
+            let picture = developed(photo, uniforms: uniforms, softness: model.blurRadius * scale)
+            image = model.lookOpacity < 1 ? Self.blend(picture, over: photo, opacity: model.lookOpacity) : picture
         }
 
         image = overlays.apply(extent: extent, arguments: [
@@ -67,9 +67,9 @@ nonisolated final class LookRenderer: @unchecked Sendable {
             Self.vector(uniforms.tint),
             Self.vector(uniforms.warm),
             CIVector(x: uniforms.flash, y: uniforms.fade, z: uniforms.chroma, w: uniforms.scan),
-            CIVector(x: uniforms.vignette, y: uniforms.grain),
+            CIVector(x: uniforms.vignette, y: uniforms.grain, z: uniforms.grainSize, w: uniforms.grainColor),
             CIVector(x: uniforms.leak, y: uniforms.leakOpacity),
-            CIVector(x: uniforms.solarise, y: uniforms.tone, z: uniforms.toneOpacity, w: 0),
+            CIVector(x: uniforms.solarise, y: uniforms.tone, z: uniforms.toneOpacity, w: CGFloat(frame)),
         ]) ?? image
         image = Self.burned(image, burns: model.burns, opacity: model.burnOpacity)
 
@@ -80,6 +80,37 @@ nonisolated final class LookRenderer: @unchecked Sendable {
             image = adjust.apply(extent: extent, arguments: [image, uniforms.brightness, uniforms.contrast]) ?? image
         }
         return image
+    }
+
+    /// The picture as the film takes it and develops it: softened by the lens, with the light from its
+    /// brightest places blurred and screened over it, then put through the film's colour balance and curve.
+    /// - Parameter softness: The lens blur in pixels.
+    private func developed(_ photo: CIImage, uniforms: LookUniforms, softness: Double) -> CIImage {
+        let extent = photo.extent
+        var exposed = photo
+        if softness > 0 {
+            exposed = Self.blurred(photo, sigma: softness)
+        }
+        if uniforms.glow.opacity > 0,
+           let light = glowSource.apply(extent: extent, arguments: [photo, Self.vector(uniforms.glow), uniforms.glowKnee]) {
+            let screen = CIFilter.screenBlendMode()
+            screen.inputImage = Self.blurred(light, sigma: uniforms.glowRadius * extent.width)
+            screen.backgroundImage = exposed
+            exposed = screen.outputImage?.cropped(to: extent) ?? exposed
+        }
+        let middle = uniforms.middle
+        let balance: [Any] = uniforms.operations.map { CIVector(x: $0.kind, y: $0.amount) }
+        let response: [Any] = [
+            CIVector(x: uniforms.curve, y: middle.red, z: middle.green, w: middle.blue),
+            Self.vector(uniforms.black),
+            Self.vector(uniforms.white),
+        ]
+        return develop.apply(extent: extent, arguments: [exposed] + balance + response) ?? exposed
+    }
+
+    /// A Gaussian blur that keeps the picture's edges and size.
+    private static func blurred(_ image: CIImage, sigma: Double) -> CIImage {
+        image.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: image.extent)
     }
 
     /// The whole picture as it is saved: the part of the original the layout uses, with its look,

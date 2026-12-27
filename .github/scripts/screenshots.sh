@@ -13,6 +13,9 @@ xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --
 find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" -path '*reel-frames*' -name 'reel-frame-*.jpg' \
   -exec cp {} docs/screenshots/ \; 2> /dev/null || true
 xcrun simctl install "$udid" "$app"
+# The first launch after an install is slow, and its picture would be of an empty window.
+xcrun simctl launch --terminate-running-process "$udid" com.retrosnap.vintagecamera -rsScreen camera > /dev/null
+sleep 12
 
 shoot() {
   local name=$1
@@ -32,6 +35,11 @@ shoot 07-print -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsLeak 1
 shoot 08-done -rsScreen darkroom -rsVariant empty -rsPrints 5
 shoot 09-gallery -rsScreen gallery
 shoot 10-settings -rsScreen settings
+shoot 25-film -rsScreen look -rsCamera film
+shoot 26-disposable -rsScreen look -rsCamera disp
+shoot 27-instant -rsScreen look -rsCamera inst
+shoot 28-digicam -rsScreen look -rsCamera digi
+shoot 29-camcorder -rsScreen look -rsCamera vhs
 shoot 11-nocturne -rsScreen look -rsCamera noct
 shoot 12-tintype -rsScreen look -rsCamera tint
 shoot 13-blueprint -rsScreen look -rsCamera blue
@@ -39,9 +47,9 @@ shoot 14-night-bus -rsScreen look -rsCamera bus
 shoot 15-attic -rsScreen look -rsCamera attic
 shoot 16-ember -rsScreen look -rsCamera ember
 shoot 17-burned -rsScreen darkroom -rsDevelop 0.74 -rsLifted 1 -rsBurn 1 -rsNotes 4 -rsPhoto s1
-shoot 18-solarised -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s3
+shoot 18-solarised -rsScreen darkroom -rsDevelop 0.62 -rsLifted 1 -rsSolarise 1 -rsNotes 9 -rsPhoto s6 -rsCamera noct
 shoot 19-sepia -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone sepia -rsNotes 12 -rsPhoto s1
-shoot 20-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s7
+shoot 20-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s12 -rsCamera bus
 shoot 21-notebook -rsScreen notebook -rsNotes 7
 shoot 22-viewer -rsScreen viewer
 shoot 23-welcome-print -rsScreen welcome -rsDevelop 0.7 -rsLifted 1

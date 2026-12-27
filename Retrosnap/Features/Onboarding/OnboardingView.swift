@@ -148,7 +148,7 @@ struct HowItWorksView: View {
                     cameraGrid
                 }
                 StepCard(number: 2, title: "Take a photo", detail: "It waits in your darkroom as a blank sheet.") {
-                    Image(SampleImage.tile(1016).full)
+                    Image(SampleImage.tile(.horse).full)
                         .resizable()
                         .scaledToFill()
                         .frame(width: 104, height: 104)
@@ -162,7 +162,7 @@ struct HowItWorksView: View {
                         }
                 }
                 StepCard(number: 3, title: "Develop it", detail: "Hold it in the tray. Lift it when you like it.") {
-                    PhotoLookView(image: .sample(.tile(1016)), camera: .nocturne)
+                    PhotoLookView(image: .sample(.tile(.horse)), camera: .nocturne)
                         .colorMultiply(RSColor.safelitPaper)
                 }
             }
@@ -180,11 +180,11 @@ struct HowItWorksView: View {
 
     /// Four looks in a 2x2 grid; the outer corners follow the tile's 16pt radius.
     private var cameraGrid: some View {
-        let cells: [(Int, CameraStyle, UnevenRoundedRectangle)] = [
-            (1015, .film, .init(topLeadingRadius: 12, bottomLeadingRadius: 4, bottomTrailingRadius: 4, topTrailingRadius: 4)),
-            (237, .disposable, .init(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: 4, topTrailingRadius: 12)),
-            (1027, .instant, .init(topLeadingRadius: 4, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 4)),
-            (1039, .camcorder, .init(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: 12, topTrailingRadius: 4)),
+        let cells: [(SamplePicture, CameraStyle, UnevenRoundedRectangle)] = [
+            (.lake, .film, .init(topLeadingRadius: 12, bottomLeadingRadius: 4, bottomTrailingRadius: 4, topTrailingRadius: 4)),
+            (.cake, .disposable, .init(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: 4, topTrailingRadius: 12)),
+            (.flowers, .instant, .init(topLeadingRadius: 4, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 4)),
+            (.funfair, .camcorder, .init(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: 12, topTrailingRadius: 4)),
         ]
         return LazyVGrid(columns: [GridItem(.fixed(47.5), spacing: 3), GridItem(.fixed(47.5))], spacing: 3) {
             ForEach(cells, id: \.0) { cell in

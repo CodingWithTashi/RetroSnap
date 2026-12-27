@@ -88,7 +88,7 @@ struct DesignCatalogView: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                         ForEach(CameraStyle.allCases) { camera in
                             VStack(alignment: .leading, spacing: 10) {
-                                PhotoLookView(image: .photo(1011), camera: camera, stamp: Self.designStamp)
+                                PhotoLookView(image: .sample(camera.sample), camera: camera, stamp: Self.designStamp)
                                     .aspectRatio(3 / 4, contentMode: .fit)
                                     .clipShape(RoundedRectangle(cornerRadius: 16))
                                 HStack {
@@ -105,9 +105,9 @@ struct DesignCatalogView: View {
                             .padding(10)
                             .background(Color(hex: camera.cardTintHex), in: RoundedRectangle(cornerRadius: 24))
                         }
-                        PhotoLookView(image: .photo(1027), camera: .instant, framed: true, stamp: Self.designStamp)
+                        PhotoLookView(image: .photo(.flowers), camera: .instant, framed: true, stamp: Self.designStamp)
                             .aspectRatio(88 / 107, contentMode: .fit)
-                        PhotoLookView(image: .photo(1039), camera: .camcorder, stamp: Self.designStamp, videoDuration: "0:24")
+                        PhotoLookView(image: .photo(.funfair), camera: .camcorder, stamp: Self.designStamp, videoDuration: "0:24")
                             .aspectRatio(3 / 4, contentMode: .fit)
                     }
                 }

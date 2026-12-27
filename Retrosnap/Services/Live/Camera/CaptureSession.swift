@@ -141,6 +141,7 @@ actor CaptureSession {
         let settings = usesHEVC
             ? AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
             : AVCapturePhotoSettings()
+        settings.photoQualityPrioritization = photoOutput.maxPhotoQualityPrioritization
         let flashMode = AVCaptureDevice.FlashMode(flash)
         if photoOutput.supportedFlashModes.contains(flashMode) {
             settings.flashMode = flashMode
@@ -212,6 +213,10 @@ actor CaptureSession {
                 throw Failure.cannotUseCamera
             }
             session.addOutput(photoOutput)
+            // The phone's best processing for every photo: the film's look is drawn over all the detail
+            // and the cleanest shadows it can give. Taking several quickly still works, because
+            // `quickenPhotos` lets the camera fall back to its balanced quality while they are coming fast.
+            photoOutput.maxPhotoQualityPrioritization = .quality
             frameOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
             frameOutput.alwaysDiscardsLateVideoFrames = true
             frameOutput.setSampleBufferDelegate(frames, queue: frames.queue)

@@ -73,7 +73,7 @@ xcrun simctl io booted screenshot out.png
 | `-rsScenario returning` | skips onboarding and opens on the camera |
 | `-rsLive` | `1` runs the live services on what earlier launches saved; `fresh` wipes that first |
 
-`LaunchScenario.swift` has the rest (`-rsSheet`, `-rsFirstRun`, `-rsTool`, `-rsEdit`, `-rsCollageStep`, `-rsPhoto`, `-rsSelector`, `-rsAfterCapture`). UI tests pass the same arguments through `app.launchArguments`.
+On the darkroom screen, `-rsPhoto s6 -rsCamera noct` puts that seed photo in the tray on that film. `LaunchScenario.swift` has the rest (`-rsSheet`, `-rsFirstRun`, `-rsTool`, `-rsEdit`, `-rsCollageStep`, `-rsPhoto`, `-rsSelector`, `-rsAfterCapture`). UI tests pass the same arguments through `app.launchArguments`.
 
 ## Architecture
 
@@ -112,6 +112,7 @@ The mocks, `SeedData`, `LaunchScenario`, the design catalog and `MockSamples.xca
 
 - `CameraServicing` is what the camera screen talks to. `LiveCameraService` is its face on the main actor; the `AVCaptureSession` itself lives in the `CaptureSession` actor, on its own queue.
 - The viewfinder is not a preview layer. Each camera frame becomes a `CGImage` in a `FrameFeed`, and `PhotoPicture` draws a `.live` image from the feed in the `liveFrames` environment value, so the look's shaders apply to it like to any photo.
+- Photos are taken at the phone's best quality (`maxPhotoQualityPrioritization = .quality`), with zero shutter lag and responsive capture on, so the look is drawn over a clean picture.
 - Zoom is in the numbers a camera shows (`CameraZoom`: 1 is the main lens, 0.5 the ultra-wide). The back camera is the phone's multi-lens device, and `LensZoom` maps its own zoom numbers onto those.
 - The shutter's flash and fly-to-gallery start at the tap, from the viewfinder frame frozen in `LiveCameraService.shotFeed`. The photo lands later (over a second with flash), and until then `CameraViewModel.pendingShot` makes the gallery button show that frozen frame.
 - Nothing audio or file related may run on the main actor at the shutter: on a phone the click's `AVAudioPlayer` cost 70 ms to build and 90 ms to start, and opening a HEIC cost 30 ms. `ClickSound` has its own queue, and files are opened in `@concurrent` functions.
@@ -135,6 +136,7 @@ The mocks, `SeedData`, `LaunchScenario`, the design catalog and `MockSamples.xca
 ### Photos and persistence
 
 - `Photo.image` is a `PhotoImage`: `.sample` (an asset-catalog picture) or `.file(full:thumbnail:)` (file names inside the library folder).
+- The sample pictures are the app's own, made for it, one for every film (`SamplePicture`, `CameraStyle.sample`). They are in `Assets.xcassets/Samples` as `photo-<name>`, `photo-<name>-thumb` and `tile-<name>`; the three only mock data uses and the simulator's two camera scenes are in `MockSamples.xcassets`. None of them come from the prototype or from a stock site.
 - `PhotoPicture` is the only view that turns a `PhotoImage` into pixels. File images load through the `photoImageLoader` environment value, which is nil while the app runs on mocks.
 - The gallery hangs the prints on drying lines, three to a line (`DryingLine`); a print's tilt comes from its id.
 - `MockPhotoStore` and `DiskPhotoStore` both delegate ordering to the `PhotoList` value type: newest first, and Undo puts a photo back next to its older neighbour.
@@ -143,14 +145,20 @@ The mocks, `SeedData`, `LaunchScenario`, the design catalog and `MockSamples.xca
 
 ### The look pipeline
 
-A camera's look is drawn in four stages, each mirroring a part of the prototype's Photo component:
+A film's look started as a port of the prototype's Photo component (its `LOOKS` table and `renderVals()`) and has since been rebuilt on how film answers light. It is drawn in three steps, and every film is a `CameraLook` recipe for them:
 
-1. `CameraStyle.look` returns a `CameraLook` recipe, transcribed from the `LOOKS` table.
-2. `LookRenderModel` combines the recipe with the `PhotoAdjustments` sliders. It is pure and unit-tested, and mirrors `renderVals()`.
-3. `PhotoLookView` draws the layers in the prototype's order: image, filtered image, overlays, stamps, then Light and Contrast over everything.
-4. `LookShaders` is the only caller of `ShaderLibrary`; `RetroLook.metal` implements the CSS filter and blend maths on gamma-encoded sRGB.
+1. The light the film takes in. The picture is softened by the lens (`blurRadius`), and a second copy with only its brightest places left (`rs_glowSource`) is blurred and screened over it: red for halation, near white for bloom (`LookGlow`).
+2. How the film answers it. A short colour balance (`LookFilter`, the CSS filter functions plus `.blackAndWhite(sees:)`, which mixes the channels by what the emulsion can see), then the film's own S curve for each colour between its black and its white (`FilmResponse`, `rs_response`). Nothing prints pure black or pure white unless the recipe says so.
+3. What happens to the print (`rs_overlays`): tint, flash, colour bleed, solarising, scanlines, a vignette that darkens what is there, the toning bath, light leaks, warmth, and grain. The grain (`rs_grain`) has clumps of three sizes, shows most in the mid-tones, has colour on colour film, and is new on every frame of a clip.
 
-A change to a shader's signature in `RetroLook.metal` needs the matching change in `LookShaders` and in `LookRenderer`, which runs the same shaders as Core Image kernels for the files that leave the app.
+The code for that:
+
+1. `CameraStyle.look` returns the `CameraLook` recipe.
+2. `LookRenderModel` combines the recipe with the `PhotoAdjustments` sliders. It is pure and unit-tested. The curve and the glow are not scaled by the effect strength: the whole developed picture is faded in over the plain one (`lookOpacity`).
+3. `PhotoLookView` draws the layers: image, developed image, overlays, stamps, then Light and Contrast over everything.
+4. `LookShaders` is the only caller of `ShaderLibrary`; `RetroLook.metal` implements the maths on gamma-encoded sRGB. `LookUniforms` works out the numbers both callers pass.
+
+A change to a shader's signature in `RetroLook.metal` needs the matching change in `LookShaders` and in `LookRenderer`, which runs the same shaders as Core Image kernels for the files that leave the app. The renderer tests assert exact pixels, so a change to a recipe or to the maths changes their expected values.
 
 ### Design system
 

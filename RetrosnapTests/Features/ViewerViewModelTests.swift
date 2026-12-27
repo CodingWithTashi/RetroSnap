@@ -104,7 +104,7 @@ struct ViewerViewModelTests {
         let vm = make()
         vm.photoTapped()
         #expect(world.clipPlayer.playedFiles.isEmpty)
-        #expect(vm.picture == .photo(237))
+        #expect(vm.picture == .photo(.cake))
         #expect(vm.badgeText == nil)
     }
 
@@ -124,7 +124,7 @@ struct ViewerViewModelTests {
         #expect(!world.clipPlayer.isPlaying)
         #expect(world.clipPlayer.openFile == nil)
         #expect(vm.photo?.id == "s1")
-        #expect(vm.picture == .photo(1011))
+        #expect(vm.picture == .photo(.lake))
     }
 
     @Test func leavingTheViewerStopsTheClip() {

@@ -1,9 +1,12 @@
 import Foundation
 
 /// Everything `PhotoLookView` needs to draw one photo, derived from the camera's look and the edit sliders.
-/// Mirrors `renderVals()` in the design's Photo component.
+/// It began as `renderVals()` in the design's Photo component.
 nonisolated struct LookRenderModel: Hashable, Sendable {
     let filters: [LookFilter]
+    /// The film's curve. It and the glow are part of the developed picture, which `lookOpacity` fades in whole.
+    let response: FilmResponse
+    let glow: LookGlow
     let blurRadius: Double
     let lookOpacity: Double
     let tintHex: UInt32
@@ -14,6 +17,8 @@ nonisolated struct LookRenderModel: Hashable, Sendable {
     let scanOpacity: Double
     let vignetteOpacity: Double
     let grainOpacity: Double
+    let grainSize: Double
+    let grainColor: Double
     let leak: Int
     let leakOpacity: Double
     /// How far the tones have turned over, from 0 to 1.
@@ -36,6 +41,8 @@ nonisolated struct LookRenderModel: Hashable, Sendable {
         let grainScale = Double(adjustments.grain) / 50
 
         filters = look.filters
+        response = look.response
+        glow = look.glow
         blurRadius = look.blurRadius
         lookOpacity = strength
         tintHex = look.tintHex
@@ -46,6 +53,8 @@ nonisolated struct LookRenderModel: Hashable, Sendable {
         scanOpacity = look.scan * strength
         vignetteOpacity = look.vignette * strength
         grainOpacity = min(1, look.grain * grainScale * (0.4 + 0.6 * strength))
+        grainSize = look.grainSize
+        grainColor = look.grainColor
         leak = adjustments.leak
         leakOpacity = adjustments.leak == 0 ? 0 : strength
         solarise = Double(min(100, max(0, adjustments.solarise))) / 100 * strength

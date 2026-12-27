@@ -105,19 +105,20 @@ nonisolated enum CameraStyle: String, CaseIterable, Identifiable, Hashable, Send
         }
     }
 
+    /// The picture that shows what this film does: each has one of its own, of the kind of thing it is good at.
     var sample: SampleImage {
         switch self {
-        case .film: .photo(1015)
-        case .disposable: .photo(237)
-        case .instant: .photo(1027)
-        case .digicam: .photo(1069)
-        case .camcorder: .photo(1039)
-        case .nocturne: .photo(1027)
-        case .tintype: .photo(237)
-        case .blueprint: .photo(1015)
-        case .nightBus: .photo(1069)
-        case .attic: .photo(1015)
-        case .ember: .photo(1039)
+        case .film: .photo(.lake)
+        case .disposable: .photo(.cake)
+        case .instant: .photo(.flowers)
+        case .digicam: .photo(.friends)
+        case .camcorder: .photo(.funfair)
+        case .nocturne: .photo(.rain)
+        case .tintype: .photo(.horse)
+        case .blueprint: .photo(.botanical)
+        case .nightBus: .photo(.tram)
+        case .attic: .photo(.wagon)
+        case .ember: .photo(.desert)
         }
     }
 

@@ -3,14 +3,17 @@
 #include <CoreImage/CoreImage.h>
 using namespace metal;
 
-// The camera looks from the design's Photo component. The maths is written once, as plain functions,
-// and entered two ways: as SwiftUI colour effects for the screen, and as Core Image kernels for the
-// files and video frames that leave the app.
+// The camera looks. The maths is written once, as plain functions, and entered two ways: as SwiftUI
+// colour effects for the screen, and as Core Image kernels for the files and video frames that leave the app.
+// A look is drawn in three steps:
+//   1. the light the film takes in: the picture, with a glow spread from its brightest places (rs_glowSource);
+//   2. how the film answers it: a colour balance, then its own curve between its black and its white (rs_develop);
+//   3. what happens to the print: tint, flash, vignette, the darkroom craft, light leaks and grain (rs_overlays).
 // All maths runs on gamma-encoded sRGB and clamps after every step, as CSS filters and blend modes do.
 
 // MARK: CSS filter functions (W3C Filter Effects)
 
-// op.x: 0 none, 1 sepia, 2 saturate, 3 contrast, 4 brightness, 5 hue-rotate (radians). op.y: amount.
+// op.x: 0 none, 1 sepia, 2 saturate, 3 contrast, 4 brightness, 5 hue-rotate (radians), 6 black and white. op.y: amount.
 static float3 rs_filter(float3 c, float2 op) {
     int kind = int(op.x);
     float a = op.y;
@@ -33,6 +36,13 @@ static float3 rs_filter(float3 c, float2 op) {
         c = float3((0.213 + co * 0.787 - si * 0.213) * c.r + (0.715 - co * 0.715 - si * 0.715) * c.g + (0.072 - co * 0.072 + si * 0.928) * c.b,
                    (0.213 - co * 0.213 + si * 0.143) * c.r + (0.715 + co * 0.285 + si * 0.140) * c.g + (0.072 - co * 0.072 - si * 0.283) * c.b,
                    (0.213 - co * 0.213 - si * 0.787) * c.r + (0.715 - co * 0.715 + si * 0.715) * c.g + (0.072 + co * 0.928 + si * 0.072) * c.b);
+    } else if (kind == 6) {
+        // Black and white, by what the emulsion can see. At 0 it sees as the eye does. Towards 1 it sees
+        // blue and little red, as the first plates did: skies go pale and warm things go dark. Towards -1
+        // it sees red, as through a red filter: skies go dark.
+        float3 seen = float3(0.2126, 0.7152, 0.0722);
+        float3 blind = a >= 0.0 ? float3(0.06, 0.34, 0.60) : float3(0.62, 0.33, 0.05);
+        c = float3(dot(c, mix(seen, blind, clamp(abs(a), 0.0, 1.0))));
     }
     return clamp(c, 0.0, 1.0);
 }
@@ -44,6 +54,40 @@ static float3 rs_filterChain(float3 c, float2 op0, float2 op1, float2 op2, float
     c = rs_filter(c, op3);
     c = rs_filter(c, op4);
     return c;
+}
+
+// MARK: The film's response
+
+// How the film answers the light, colour by colour: an S curve with a soft toe and shoulder, so that
+// nothing clips, turning about the level that develops to mid-grey; then the range a print of it has,
+// from its black to its white.
+// curve.x: contrast, 1 for a straight line. curve.yzw: the level of red, green and blue that develops
+// to mid-grey, 0.5 to leave them alone. black, white: the colours that no light and all light print as.
+static float3 rs_response(float3 c, float4 curve, float3 black, float3 white) {
+    float3 x = clamp(c, 0.0, 1.0);
+    float3 middle = clamp(curve.yzw, 0.05, 0.95);
+    float3 up = pow(x / middle, float3(curve.x));
+    float3 down = pow((1.0 - x) / (1.0 - middle), float3(curve.x));
+    return mix(black, white, up / (up + down));
+}
+
+static float3 rs_develop(float3 c, float2 op0, float2 op1, float2 op2, float2 op3, float2 op4,
+                         float4 curve, float3 black, float3 white) {
+    c = rs_filterChain(c, op0, op1, op2, op3, op4);
+    return clamp(rs_response(c, curve, black, white), 0.0, 1.0);
+}
+
+// MARK: Glow
+
+// The light that spreads in the film from the brightest places: red where it bounced off the back of
+// the film (halation), white where the lens bloomed. This is only the light to spread; it is blurred
+// and screened over the picture before the film develops it.
+// glow: the colour it takes, and its strength. knee: how bright a place has to be to glow.
+static float3 rs_glowSource(float3 c, float4 glow, float knee) {
+    float brightest = max(c.r, max(c.g, c.b));
+    float amount = smoothstep(knee, 1.0, brightest) * glow.a;
+    // Half the light's own colour and half its brightness, so a coloured lamp glows in its colour.
+    return clamp((0.5 * c + 0.5 * brightest) * glow.rgb * amount, 0.0, 1.0);
 }
 
 // MARK: Blend modes (W3C Compositing and Blending)
@@ -65,7 +109,7 @@ static float3 rs_screen(float3 cb, float3 cs) {
     return cb + cs - cb * cs;
 }
 
-// MARK: Grain (feTurbulence fractalNoise, baseFrequency 0.85, 2 octaves)
+// MARK: Grain
 
 static uint rs_hash(uint x, uint y, uint seed) {
     uint h = x * 374761393u + y * 668265263u + seed * 2246822519u;
@@ -90,13 +134,29 @@ static float rs_perlin(float2 p, uint seed) {
     return mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
 }
 
-static float rs_fractalNoise(float2 p, uint seed) {
-    float sum = rs_perlin(p, seed) + rs_perlin(p * 2.0, seed) * 0.5;
-    return clamp((sum + 1.0) * 0.5, 0.0, 1.0);
+// Three sizes of clump at once, from coarse to nearly one pixel, centred on zero.
+static float rs_grainNoise(float2 p, uint seed) {
+    return 0.55 * rs_perlin(p, seed) + 0.45 * rs_perlin(p * 2.3, seed) + 0.40 * rs_perlin(p * 4.7, seed);
 }
 
-static float rs_linearToSRGB(float v) {
-    return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
+// Silver grain. It shows most in the mid-tones, less in the deepest shadows and least in the highlights,
+// and on colour film each layer has a little grain of its own.
+// grain.x: strength. grain.y: the size of the clumps, 1 for a fine 35mm film. grain.z: how much colour it has.
+// frame: which frame of a clip this is, so that every frame has grain of its own; 0 for a photo.
+static float3 rs_grain(float3 c, float2 p, float3 grain, float frame) {
+    if (grain.x <= 0.0) { return c; }
+    float2 g = p * (0.85 / max(grain.y, 0.25));
+    uint roll = uint(max(frame, 0.0)) * 3u;
+    float n = rs_grainNoise(g, 1u + roll);
+    float3 speck = float3(n);
+    if (grain.z > 0.0) {
+        float a = rs_grainNoise(g, 2u + roll);
+        float b = rs_grainNoise(g, 3u + roll);
+        speck += grain.z * float3(a, -0.5 * (a + b), b);
+    }
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    float weight = (0.55 + 0.45 * smoothstep(0.0, 0.22, l)) * (1.0 - 0.65 * smoothstep(0.45, 1.0, l));
+    return c + speck * (grain.x * 0.55 * weight);
 }
 
 // MARK: Light leaks
@@ -165,9 +225,11 @@ static float3 rs_tone(float3 c, float2 tone) {
 // MARK: Look layers
 
 // p: the point inside the photo box, from its top-left corner. size: the box. tint/warm: rgb + opacity.
-// fx: flash, fade, chroma, scanline opacities. fx2: vignette, grain opacities.
-// leak: which light leak and its opacity. craft: solarising, then the toning bath and its opacity.
-static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak, float4 craft) {
+// fx: flash, fade, chroma, scanline opacities. fx2: vignette and grain strengths, then the grain's size
+// and how much colour it has.
+// leak: which light leak and its opacity. craft: solarising, then the toning bath and its opacity, then
+// which frame of a clip this is.
+static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 warm, float4 fx, float4 fx2, float2 leak, float4 craft) {
     float2 uv = p / size;
 
     // Tint, overlay.
@@ -199,11 +261,13 @@ static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 w
         c = mix(c, float3(0.0), (row < 1.0 ? 0.45 : 0.0) * fx.w);
     }
 
-    // Vignette: radial-gradient(ellipse at center, transparent 48%, rgba(20,10,0,.9) 100%).
+    // Vignette: the lens passes less light towards the corners. It darkens what is there, a little
+    // warmer than black, and falls off smoothly from well inside the frame.
     {
         float t = length((uv - 0.5) / 0.70710678);
-        float a = 0.9 * clamp((t - 0.48) / 0.52, 0.0, 1.0);
-        c = mix(c, float3(0.07843137, 0.03921569, 0.0), a * fx2.x);
+        float fall = smoothstep(0.30, 1.05, t);
+        float a = 0.85 * fall * fall * fx2.x;
+        c = c * (1.0 - a * (1.0 - float3(0.20, 0.15, 0.12)));
     }
 
     c = rs_tone(c, craft.yz);
@@ -212,15 +276,7 @@ static float3 rs_overlays(float3 c, float2 p, float2 size, float4 tint, float4 w
     // Warmth slider, soft-light.
     c = mix(c, rs_softLight(c, warm.rgb), warm.a);
 
-    // Grain, overlay. SVG filters work in linearRGB, so the grey is converted before blending;
-    // the alpha channel is noise too, as fractalNoise produces.
-    if (fx2.y > 0.0) {
-        float2 g = p * 0.85;
-        float luminance = 0.2126 * rs_fractalNoise(g, 1u) + 0.7152 * rs_fractalNoise(g, 2u) + 0.0722 * rs_fractalNoise(g, 3u);
-        float grey = rs_linearToSRGB(luminance);
-        float coverage = rs_fractalNoise(g, 4u);
-        c = mix(c, rs_overlay(c, float3(grey)), coverage * fx2.y);
-    }
+    c = rs_grain(c, p, fx2.yzw, craft.w);
 
     return clamp(c, 0.0, 1.0);
 }
@@ -233,17 +289,25 @@ static float3 rs_adjust(float3 c, float brightness, float contrast) {
 
 // MARK: SwiftUI colour effects (the screen)
 
-[[ stitchable ]] half4 rsFilterChain(float2 position, half4 color,
-                                     float2 op0, float2 op1, float2 op2, float2 op3, float2 op4) {
+[[ stitchable ]] half4 rsGlowSource(float2 position, half4 color, float4 glow, float knee) {
     if (color.a <= 0.0h) { return color; }
     float alpha = float(color.a);
-    float3 c = rs_filterChain(float3(color.rgb) / alpha, op0, op1, op2, op3, op4);
+    float3 c = rs_glowSource(float3(color.rgb) / alpha, glow, knee);
+    return half4(half3(c * alpha), color.a);
+}
+
+[[ stitchable ]] half4 rsDevelop(float2 position, half4 color,
+                                 float2 op0, float2 op1, float2 op2, float2 op3, float2 op4,
+                                 float4 curve, float4 black, float4 white) {
+    if (color.a <= 0.0h) { return color; }
+    float alpha = float(color.a);
+    float3 c = rs_develop(float3(color.rgb) / alpha, op0, op1, op2, op3, op4, curve, black.rgb, white.rgb);
     return half4(half3(c * alpha), color.a);
 }
 
 // bounds: the photo box.
 [[ stitchable ]] half4 rsOverlays(float2 position, half4 color, float4 bounds,
-                                  float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak, float4 craft) {
+                                  float4 tint, float4 warm, float4 fx, float4 fx2, float2 leak, float4 craft) {
     if (color.a <= 0.0h) { return color; }
     float alpha = float(color.a);
     float2 size = max(bounds.zw, float2(1.0));
@@ -260,17 +324,24 @@ static float3 rs_adjust(float3 c, float brightness, float contrast) {
 
 // MARK: Core Image kernels (files and video frames)
 
-[[ stitchable ]] float4 rsFilterChainKernel(coreimage::sample_t color,
-                                            float2 op0, float2 op1, float2 op2, float2 op3, float2 op4) {
+[[ stitchable ]] float4 rsGlowSourceKernel(coreimage::sample_t color, float4 glow, float knee) {
     if (color.a <= 0.0) { return color; }
-    float3 c = rs_filterChain(color.rgb / color.a, op0, op1, op2, op3, op4);
+    float3 c = rs_glowSource(color.rgb / color.a, glow, knee);
+    return float4(c * color.a, color.a);
+}
+
+[[ stitchable ]] float4 rsDevelopKernel(coreimage::sample_t color,
+                                        float2 op0, float2 op1, float2 op2, float2 op3, float2 op4,
+                                        float4 curve, float4 black, float4 white) {
+    if (color.a <= 0.0) { return color; }
+    float3 c = rs_develop(color.rgb / color.a, op0, op1, op2, op3, op4, curve, black.rgb, white.rgb);
     return float4(c * color.a, color.a);
 }
 
 // size: the photo box in points. scale: pixels per point, so grain, scanlines and gradients keep the
 // size they have on screen. Core Image counts rows from the bottom; the look counts them from the top.
 [[ stitchable ]] float4 rsOverlaysKernel(coreimage::sample_t color, float2 size, float scale,
-                                         float4 tint, float4 warm, float4 fx, float2 fx2, float2 leak, float4 craft,
+                                         float4 tint, float4 warm, float4 fx, float4 fx2, float2 leak, float4 craft,
                                          coreimage::destination destination) {
     if (color.a <= 0.0) { return color; }
     float2 pixel = destination.coord();

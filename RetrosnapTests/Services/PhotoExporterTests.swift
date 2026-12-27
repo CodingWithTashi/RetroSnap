@@ -50,8 +50,8 @@ final class PhotoExporterTests {
         var photo = try shot(.film)
         photo.adjustments = PhotoAdjustments(intensity: 100, grain: 0)
         let baked = try #require(await exporter.bake(photo))
-        // The film chain and tint on the fixtures' orange; JPEG costs a level or two.
-        #expect(try centre(of: baked).isClose(to: Pixel(red: 237, green: 135, blue: 47), tolerance: 4))
+        // The fixtures' orange as the film prints it; JPEG costs a level or two.
+        #expect(try centre(of: baked).isClose(to: LookRendererTests.filmOrange, tolerance: 4))
     }
 
     @Test func editsAreBakedInToo() async throws {
@@ -179,7 +179,7 @@ final class PhotoExporterTests {
         let left = renderer.context.pixel(of: image, x: Int(image.extent.width) / 4, y: y)
         let right = renderer.context.pixel(of: image, x: Int(image.extent.width) * 3 / 4, y: y)
         #expect(left.isClose(to: Pixel(red: 200, green: 120, blue: 40), tolerance: 4))
-        #expect(right.isClose(to: Pixel(red: 237, green: 135, blue: 47), tolerance: 5))
+        #expect(right.isClose(to: LookRendererTests.filmOrange, tolerance: 5))
     }
 
     @Test func aSavedCollageIsFiledAsAPhotoWithNoLookOnTop() async throws {
@@ -219,7 +219,7 @@ final class PhotoExporterTests {
         #expect(isClose(image.extent.width / image.extent.height, 240.0 / 360, tolerance: 0.01))
         #expect(renderer.context.pixel(of: image, x: 3, y: 3).isClose(to: Pixel(red: 255, green: 255, blue: 255), tolerance: 2))
         let centre = renderer.context.pixel(of: image, x: Int(image.extent.width) / 2, y: Int(image.extent.height) / 2)
-        #expect(centre.isClose(to: Pixel(red: 237, green: 135, blue: 47), tolerance: 5))
+        #expect(centre.isClose(to: LookRendererTests.filmOrange, tolerance: 5))
     }
 
     @Test func withoutABorderThePhotoFillsThePaper() async throws {
@@ -294,8 +294,8 @@ final class PhotoExporterTests {
             let frame = try await generator.image(at: CMTime(seconds: second, preferredTimescale: 600)).image
             let image = CIImage(cgImage: frame)
             let centre = renderer.context.pixel(of: image, x: frame.width / 2, y: frame.height / 2)
-            // The film chain and tint on the fixtures' orange; video compression costs a few levels.
-            #expect(centre.isClose(to: Pixel(red: 237, green: 135, blue: 47), tolerance: 12))
+            // The fixtures' orange as the film prints it; video compression costs a few levels.
+            #expect(centre.isClose(to: LookRendererTests.filmOrange, tolerance: 12))
         }
     }
 
@@ -323,7 +323,10 @@ final class PhotoExporterTests {
 
     // MARK: The film of a print developing
 
-    @Test func aPrintsFilmStartsOnBlankPaperUnderTheRedLightAndEndsOnThePrint() async throws {
+    /// Drawing and encoding a film's frames is slow on a simulator, and on GitHub's this one test has
+    /// taken over three minutes, so it is given four.
+    @Test(.timeLimit(.minutes(4)))
+    func aPrintsFilmStartsOnBlankPaperUnderTheRedLightAndEndsOnThePrint() async throws {
         var photo = try shot(.film)
         photo.adjustments = PhotoAdjustments(intensity: 100, grain: 0)
         let film = try #require(await exporter.reelFile(for: photo))
@@ -367,7 +370,7 @@ final class PhotoExporterTests {
 
     /// Four frames of a film, left in the temporary folder so that they can be looked at after a test run.
     @Test func framesOfTheFilmCanBeDrawnOneByOne() throws {
-        let sample = try #require(UIImage(named: SampleImage.photo(1015).full)?.cgImage)
+        let sample = try #require(UIImage(named: SampleImage.photo(.lake).full)?.cgImage)
         let original = DevelopingReel.shrunk(CIImage(cgImage: sample))
         var print = PhotoAdjustments.neutral
         print.leak = 1
@@ -393,7 +396,7 @@ final class PhotoExporterTests {
     }
 
     @Test func aClipWithoutItsMovieBakesNothing() async {
-        let sample = Photo(id: "s", image: .photo(1039), camera: .camcorder, capturedAt: clock.now, videoSeconds: 24)
+        let sample = Photo(id: "s", image: .photo(.funfair), camera: .camcorder, capturedAt: clock.now, videoSeconds: 24)
         #expect(await exporter.bakeClip(sample) == nil)
     }
 
@@ -405,7 +408,7 @@ final class PhotoExporterTests {
     }
 
     @Test func aBundledPictureBakesToo() async throws {
-        let sample = Photo(id: "s", image: .photo(1011), camera: .camcorder, capturedAt: clock.now)
+        let sample = Photo(id: "s", image: .photo(.coffee), camera: .camcorder, capturedAt: clock.now)
         let baked = try #require(await exporter.bake(sample))
         let picture = try #require(describe(baked))
         #expect(picture.width * 4 == picture.height * 3)
