@@ -323,7 +323,10 @@ final class PhotoExporterTests {
 
     // MARK: The film of a print developing
 
-    @Test func aPrintsFilmStartsOnBlankPaperUnderTheRedLightAndEndsOnThePrint() async throws {
+    /// Drawing and encoding a film's frames is slow on a simulator, and on GitHub's this one test has
+    /// taken over three minutes, so it is given four.
+    @Test(.timeLimit(.minutes(4)))
+    func aPrintsFilmStartsOnBlankPaperUnderTheRedLightAndEndsOnThePrint() async throws {
         var photo = try shot(.film)
         photo.adjustments = PhotoAdjustments(intensity: 100, grain: 0)
         let film = try #require(await exporter.reelFile(for: photo))

@@ -98,7 +98,9 @@ nonisolated enum DevelopingReel {
         let darkroom: CIImage
         let room: CIImage
 
-        init(picture: CIImage, isFramed: Bool, caption: CIImage?) {
+        /// The tray and the two rooms are shapes and gradients. They are drawn into pixels here, with the
+        /// context the frames will be drawn with, so that no frame has to work them out again.
+        init(picture: CIImage, isFramed: Bool, caption: CIImage?, context: CIContext) {
             self.picture = picture
             self.caption = caption
             sheet = DevelopingReel.sheet(isFramed: isFramed)
@@ -106,14 +108,12 @@ nonisolated enum DevelopingReel {
 
             let rim = DevelopingReel.roundedRectangle(sheet.insetBy(dx: -40, dy: -34), radius: 36, hex: 0xC1B498)
             let well = DevelopingReel.roundedRectangle(sheet.insetBy(dx: -20, dy: -16), radius: 22, hex: 0x3B2F25)
-            tray = well.composited(over: rim)
+            tray = DevelopingReel.pixels(of: well.composited(over: rim), in: rim.extent, with: context)
 
-            darkroom = DevelopingReel.lamp(opacity: 0.5)
-                .composited(over: CIImage(color: CIColor(hex: 0x120403)))
-                .cropped(to: canvas)
-            room = DevelopingReel.lamp(opacity: 0.06)
-                .composited(over: CIImage(color: CIColor(hex: 0x0C1310)))
-                .cropped(to: canvas)
+            let underTheLamp = DevelopingReel.lamp(opacity: 0.5).composited(over: CIImage(color: CIColor(hex: 0x120403)))
+            darkroom = DevelopingReel.pixels(of: underTheLamp, in: canvas, with: context)
+            let lit = DevelopingReel.lamp(opacity: 0.06).composited(over: CIImage(color: CIColor(hex: 0x0C1310)))
+            room = DevelopingReel.pixels(of: lit, in: canvas, with: context)
         }
     }
 
@@ -165,7 +165,7 @@ nonisolated enum DevelopingReel {
             .cropped(to: box)
         guard let drawn = renderer.context.createCGImage(placed, from: box) else { throw CocoaError(.fileWriteUnknown) }
         let picture = CIImage(cgImage: drawn).transformed(by: CGAffineTransform(translationX: box.minX, y: box.minY))
-        return Parts(picture: picture, isFramed: model.isFramed, caption: caption)
+        return Parts(picture: picture, isFramed: model.isFramed, caption: caption, context: renderer.context)
     }
 
     /// Draws the film into a movie file.
@@ -195,18 +195,27 @@ nonisolated enum DevelopingReel {
         let canvas = CGRect(origin: .zero, size: size)
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
         let frameCount = Int(seconds * Double(frameRate))
+        // The frame before, and the moment it shows.
+        var shown: (moment: Moment, buffer: CVPixelBuffer)?
         for index in 0..<frameCount {
             while !input.isReadyForMoreMediaData {
                 try await Task.sleep(for: .milliseconds(5))
             }
             let isAppended = autoreleasepool { () -> Bool in
+                let now = moment(at: Double(index) / Double(frameRate))
+                let time = CMTime(value: CMTimeValue(index), timescale: frameRate)
+                // While nothing moves (the blank paper waiting, the finished print held at the end) the frame
+                // before is shown again instead of being drawn again. That is more than a quarter of the film.
+                if let shown, shown.moment == now {
+                    return adaptor.append(shown.buffer, withPresentationTime: time)
+                }
                 var buffer: CVPixelBuffer?
                 guard let pool = adaptor.pixelBufferPool else { return false }
                 CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
                 guard let buffer else { return false }
-                let image = frame(parts, at: moment(at: Double(index) / Double(frameRate)))
-                renderer.context.render(image, to: buffer, bounds: canvas, colorSpace: colorSpace)
-                return adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: frameRate))
+                renderer.context.render(frame(parts, at: now), to: buffer, bounds: canvas, colorSpace: colorSpace)
+                shown = (now, buffer)
+                return adaptor.append(buffer, withPresentationTime: time)
             }
             guard isAppended else {
                 writer.cancelWriting()
@@ -243,6 +252,13 @@ nonisolated enum DevelopingReel {
         return image.applyingFilter("CIColorMatrix", parameters: [
             "inputRVector": row(light.red), "inputGVector": row(light.green), "inputBVector": row(light.blue),
         ])
+    }
+
+    /// A picture as pixels, in the same place. The picture itself is kept if it cannot be drawn.
+    private static func pixels(of image: CIImage, in rect: CGRect, with context: CIContext) -> CIImage {
+        let whole = rect.integral
+        guard let drawn = context.createCGImage(image, from: whole) else { return image.cropped(to: rect) }
+        return CIImage(cgImage: drawn).transformed(by: CGAffineTransform(translationX: whole.minX, y: whole.minY))
     }
 
     private static func roundedRectangle(_ rect: CGRect, radius: Double, hex: UInt32) -> CIImage {
