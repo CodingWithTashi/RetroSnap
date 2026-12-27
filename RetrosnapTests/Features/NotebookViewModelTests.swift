@@ -38,7 +38,7 @@ struct NotebookViewModelTests {
         world.settings.discoveries = Set(Discovery.allCases.prefix(12))
         let vm = make()
         #expect(vm.bathText == "Every bath is on your shelf.")
-        #expect(vm.baths.allSatisfy(\.isOnShelf))
+        #expect(vm.baths.allSatisfy { $0.isOnShelf })
     }
 
     @Test func openingTheNotebookMarksItsNotesAsRead() {

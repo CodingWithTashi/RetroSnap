@@ -139,21 +139,8 @@ struct DarkroomView: View {
     }
 
     private func tray(sheet: CGSize) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 22)
-                .fill(LinearGradient(
-                    colors: [Color(hex: 0xD9CDB2), Color(hex: 0xA99B7E)], startPoint: .top, endPoint: .bottom
-                ))
-                .frame(width: sheet.width + 48, height: sheet.height + 40)
-            RoundedRectangle(cornerRadius: 14)
-                .fill(Color(hex: 0x3B2F25).shadow(.inner(color: .black.opacity(0.7), radius: 10, y: 5)))
-                .frame(width: sheet.width + 26, height: sheet.height + 18)
-        }
-        .colorMultiply(isLit ? .white : Color(hex: 0xC9361F))
-        .overlay {
+        DeveloperTray(sheet: sheet, isLit: isLit) {
             paper(sheet)
-                .scaleEffect(isLit && !reduceMotion ? 1.03 : 1)
-                .rotationEffect(.degrees(isLit && !reduceMotion ? -1.2 : 0))
         }
     }
 
@@ -172,8 +159,7 @@ struct DarkroomView: View {
         .frame(width: size.width, height: size.height)
         .compositingGroup()
         // Under the safelight everything is red; the true colours are only seen when it is lifted out.
-        .grayscale(isLit ? 0 : 1)
-        .colorMultiply(isLit ? .white : RSColor.safelitPaper)
+        .safelit(!isLit)
         .overlay { Ripples(isMoving: viewModel.phase == .developing && !reduceMotion).clipped() }
         .clipShape(RoundedRectangle(cornerRadius: 3))
         .shadow(color: .black.opacity(0.5), radius: isLit ? 22 : 4, y: isLit ? 16 : 2)

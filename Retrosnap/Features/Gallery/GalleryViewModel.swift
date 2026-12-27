@@ -7,6 +7,33 @@ nonisolated struct GallerySection: Identifiable, Hashable, Sendable {
     let title: String
     let countText: String
     let photos: [Photo]
+
+    /// The day's prints as they hang: three to a line.
+    var lines: [DryingLine] {
+        stride(from: 0, to: photos.count, by: DryingLine.length).map { start in
+            DryingLine(photos: Array(photos[start..<min(start + DryingLine.length, photos.count)]))
+        }
+    }
+}
+
+/// One line of prints hung up to dry.
+nonisolated struct DryingLine: Identifiable, Hashable, Sendable {
+    static let length = 3
+    /// The furthest a print hangs off straight, in degrees.
+    static let sway = 2.4
+
+    let photos: [Photo]
+
+    var id: Photo.ID {
+        photos.first?.id ?? ""
+    }
+
+    /// How a print hangs from its peg. It comes from the photo's id, so a print hangs the same way every
+    /// time it is seen.
+    static func tilt(for id: Photo.ID) -> Double {
+        let mixed = id.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) % 1009 }
+        return (Double(mixed) / 1008 * 2 - 1) * sway
+    }
 }
 
 @Observable
@@ -41,6 +68,17 @@ final class GalleryViewModel {
 
     var isActionPrimary: Bool {
         isEmpty
+    }
+
+    /// The sheets still to be developed, said on the way in to the darkroom. Nil when there are none.
+    var waitingText: String? {
+        let count = photos.waitingSheets.count
+        guard count > 0 else { return nil }
+        return count == 1 ? "1 sheet is waiting in the darkroom" : "\(count) sheets are waiting in the darkroom"
+    }
+
+    func darkroomTapped() {
+        router.push(.darkroom(nil))
     }
 
     func accessibilityLabel(for photo: Photo) -> String {

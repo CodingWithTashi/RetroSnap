@@ -41,4 +41,6 @@ shoot 19-sepia -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone sepia -rsN
 shoot 20-iron -rsScreen darkroom -rsDevelop 0.72 -rsLifted 1 -rsTone iron -rsNotes 12 -rsPhoto s4
 shoot 21-notebook -rsScreen notebook -rsNotes 7
 shoot 22-viewer -rsScreen viewer
+shoot 23-welcome-print -rsScreen welcome -rsDevelop 0.7 -rsLifted 1
+shoot 24-welcome-developing -rsScreen welcome -rsDevelop 0.45
 sips --resampleWidth 590 docs/screenshots/*.jpg > /dev/null

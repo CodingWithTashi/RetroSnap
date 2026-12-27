@@ -4,12 +4,13 @@ import SwiftUI
 struct OnboardingView: View {
     let step: OnboardingStep
     let viewModel: OnboardingViewModel
+    let welcome: WelcomeViewModel
 
     var body: some View {
         ZStack {
             switch step {
             case .welcome:
-                WelcomeView(onContinue: viewModel.continueTapped)
+                WelcomeView(viewModel: welcome, onContinue: viewModel.continueTapped)
             case .howItWorks:
                 HowItWorksView(onContinue: viewModel.continueTapped)
             case .cameraPermission, .photosPermission:
@@ -25,31 +26,35 @@ struct OnboardingView: View {
     }
 }
 
+/// The first screen is the darkroom itself: a blank sheet in the tray, to be developed with a finger
+/// before anything has been explained.
 struct WelcomeView: View {
+    let viewModel: WelcomeViewModel
     let onContinue: () -> Void
-    @State private var isDeveloped = false
+    @GestureState private var isHolding = false
     @Environment(\.designLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack(alignment: .top) {
-            RSColor.ink
-            // The picture arrives as it does in the darkroom: red first, then its own colours.
-            PhotoLookView(image: .sample(.welcomeHero), camera: .film)
-                .frame(height: 560)
-                .grayscale(isDeveloped ? 0 : 1)
-                .colorMultiply(isDeveloped ? .white : RSColor.safelitPaper)
-                .onAppear {
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.8).delay(0.7)) {
-                        isDeveloped = true
-                    }
-                }
-                .overlay(alignment: .bottom) {
-                    LinearGradient(colors: [RSColor.ink(0), RSColor.ink], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 220)
-                }
-                .accessibilityHidden(true)
+        let isLit = viewModel.isLit
+        ZStack {
+            Color(hex: 0x120403)
+            RSColor.ink.opacity(isLit ? 1 : 0)
+            RadialGradient(
+                colors: [RSColor.safelight.opacity(0.5), RSColor.safelight.opacity(0)],
+                center: UnitPoint(x: 0.5, y: 0.02), startRadius: 0, endRadius: layout.size.height * 0.62
+            )
+            .opacity(isLit ? 0.12 : 1)
+
             VStack(spacing: 0) {
+                tray
+                    .padding(.top, layout.top(96))
+                Text(viewModel.hint)
+                    .rsText(.labelSmall)
+                    .foregroundStyle(RSColor.butter)
+                    .padding(.top, 26)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 12)
                 HStack(spacing: 10) {
                     LogoMark()
                     Text("RetroSnap")
@@ -64,14 +69,49 @@ struct WelcomeView: View {
                     .foregroundStyle(RSColor.secondaryText)
                     .multilineTextAlignment(.center)
                     .padding(.top, 14)
-                Spacer(minLength: 0)
+                Spacer(minLength: 12)
                 PrimaryButton(title: "Continue", action: onContinue)
             }
             .padding(.horizontal, 32)
-            .padding(.top, 520)
             .padding(.bottom, layout.bottom(44))
         }
         .ignoresSafeArea()
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.7), value: isLit)
+        .onChange(of: isHolding) { _, isHolding in
+            viewModel.holding(isHolding)
+        }
+        .onDisappear(perform: viewModel.disappeared)
+    }
+
+    private var tray: some View {
+        // The sheet keeps its 3:4 shape and leaves room for the words on a small phone.
+        let height = min(300, layout.size.height * 0.34)
+        let sheet = CGSize(width: height * 3 / 4, height: height)
+        return DeveloperTray(sheet: sheet, isLit: viewModel.isLit) {
+            ZStack {
+                RSColor.printPaper
+                PhotoLookView(image: .sample(.welcomeHero), camera: .film, adjustments: viewModel.adjustments)
+                    .opacity(viewModel.emergence)
+                    .padding(10)
+            }
+            .frame(width: sheet.width, height: sheet.height)
+            .compositingGroup()
+            .safelit(!viewModel.isLit)
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .shadow(color: .black.opacity(0.5), radius: viewModel.isLit ? 22 : 4, y: viewModel.isLit ? 16 : 2)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($isHolding) { _, isHolding, _ in
+                        isHolding = true
+                    }
+            )
+            .accessibilityElement()
+            .accessibilityLabel(viewModel.accessibilityLabel)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, viewModel.developWithoutHolding)
+        }
+        .frame(height: sheet.height + 40)
     }
 }
 

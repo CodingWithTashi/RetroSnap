@@ -48,6 +48,8 @@ final class AppDependencies {
     let dayLabeler: DayLabeler
     let darkroomReminder: DarkroomReminder
     let onboarding: OnboardingViewModel
+    /// The sheet on the welcome screen, which can be developed before anything is explained.
+    let welcome: WelcomeViewModel
     /// The camera is the permanent root, so its view model lives as long as the app.
     let cameraViewModel: CameraViewModel
     private let boards: Boards
@@ -88,6 +90,7 @@ final class AppDependencies {
             clock: services.clock, toasts: toasts
         )
         onboarding = OnboardingViewModel(router: router, permissions: services.permissions, settings: services.settings)
+        welcome = WelcomeViewModel(scheduler: scheduler, feedback: feedback, preset: boards.darkroom)
         cameraViewModel = CameraViewModel(
             config: config, photos: services.photos, camera: services.camera, permissions: services.permissions,
             storage: services.storage, settings: services.settings, feedback: feedback, saver: saver,
